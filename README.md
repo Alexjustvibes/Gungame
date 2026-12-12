@@ -3,7 +3,7 @@
 A gritty, slow, scarce-ammo **2v2 third-person team shooter** built in Godot 4.7.
 Two players on the same network plus bots, with Windows and macOS supported and keyboard/mouse or a PS5 controller.
 
-> Work in progress. Right now: LAN 2v2 matches with bots filling empty seats (or solo vs bots), elimination rounds, downed/revive/finish, on a greybox range, plus an offline practice range. A proper map comes next.
+> Work in progress. Right now: LAN 2v2 matches with bots filling empty seats (or solo vs bots), elimination rounds, downed/revive/finish, on the greybox map **Cinder Yard**, plus an offline practice range. Builds for Windows and Mac come next.
 
 ## Play (once builds are posted)
 Download the build for your system from the **Releases** page.
@@ -19,6 +19,16 @@ Download the build for your system from the **Releases** page.
 
 **Windows:** set your Wi‑Fi to **Private** (Settings → Network & internet → Wi‑Fi → your network), and click **Allow** when Windows Firewall asks about the game.
 **Mac:** click **Allow** when macOS asks about incoming connections or finding devices on your local network.
+
+## The map: Cinder Yard
+A derelict freight yard at dusk. The two halves mirror each other, so neither team gets the better side.
+- **Spawn pockets** behind blast walls: nobody can see into your spawn from across the map. Leave by the back corners.
+- **Warehouse** in the middle: open roof, a door on every side, windows at cover height.
+- **Site office** on your left (with an alley behind it) and **boxcars + a raised loading dock** on your right.
+- Three ways across (office side, warehouse, boxcars), all within ~20% of each other in length.
+
+![Warehouse](docs/cinder_yard_warehouse.png)
+![From the loading dock](docs/cinder_yard_dock.png)
 
 ## How a match works
 - **Lobby:** warm up, switch team with **T / D-pad ←**. The host **holds Enter / D-pad →** to start.
@@ -51,7 +61,8 @@ Automated checks (headless):
 - `Godot_console --headless --path . res://tests/movement_test.tscn`
 - `Godot_console --headless --path . res://tests/gunplay_test.tscn`
 - `Godot_console --headless --path . res://tests/match_test.tscn`
+- `Godot_console --headless --path . res://tests/map_test.tscn --fixed-fps 60` (map: symmetry, sightlines, routes, cover)
 - `Godot_console --headless --path . res://tests/bot_test.tscn --fixed-fps 60` (bot behaviour)
-- `Godot_console --headless --path . res://tests/bot_match_test.tscn --fixed-fps 60 -- --level=normal` (4 bots play a whole match)
+- `Godot_console --headless --path . res://tests/bot_match_test.tscn --fixed-fps 60 -- --level=normal` (4 bots play a whole match on Cinder Yard; add `--map=range` for the range)
 - Bots over the network: `res://tests/bot_net_test.tscn -- --role=host`, then `-- --role=client` in a second terminal (`-- --role=solo` for solo mode)
 - Network (two copies, loopback only): start `res://tests/net_test.tscn -- --role=host`, then `res://tests/net_test.tscn -- --role=client` in a second terminal

@@ -170,3 +170,42 @@
 **Known:** rounds on this practice range are short (10–20 s between bots) because the two spawns can see each other across open ground. The real map in step 9 fixes that with proper sightlines.
 
 **Next:** a greybox map built for 2v2: routes, cover, and no spawn-to-spawn sightlines.
+
+---
+
+## Entry #6: Greybox Map — Cinder Yard 🤖
+**2026-12-12**
+
+**The map:** an original layout of a derelict freight yard at dusk, about 60 × 54 m. The layout:
+- **Spawn pockets:** each team starts behind a blast wall with side wings and leaves by the back corners.
+- **Warehouse (centre):** an open-roofed shell with a door on every side, windows at waist height (shoot through or duck under), a centre pillar, and crates inside.
+- **Site office (each team's left):** brick, with doors and windows and an alley behind it for sneaking.
+- **Rail line (each team's right):** two tracks with abandoned boxcars. A long lane between them, and hard cover.
+- **Loading dock:** raised 1.2 m with one ramp up and a low rail to duck behind. It gives height, but it's exposed.
+- **Scatter:** waist-high barriers, shoulder-high crates, a fence by the tracks, and a low wall on the halfway line.
+- **Mood:** low warm sun, long shadows, cold haze, washed-out colour.
+- **Fair by construction:** every piece is placed in pairs mirrored through the centre, so both teams get exactly the same map, same handedness for over-the-shoulder peeking included.
+
+**Map checks (11/11):**
+- All 116 solid pieces have a mirror twin.
+- 0 of 2,730 sight lines between the spawn areas are clear. 0 lines from the loading dock reach into the enemy pocket (its back exit corner is visible from ~49 m, past every bot's shooting range).
+- Bots can path everywhere.
+- Spawn to spawn is 63 m (~15 s at a run).
+- The three routes are 62 / 70 / 75 m.
+- Cover within 6 m of 187/187 sampled spots.
+- A real player walks up the ramp, through the doors, into the office and across the map.
+
+**Bots on the new map:**
+- **Rigged coin flip:** bots picked their flanking side from their name, so the two teams played differently. RUST won 12 of 13 rounds on a mirrored map. Now it's a coin flip each round: ASH 9 vs RUST 10 over the next three matches.
+- **Search the spawn pocket:** bots with no info now check the enemy's spawn pocket and then search the area around it, instead of stopping outside the blast wall.
+- **Teammate deadlock:** two bots could stand together forever, each waiting for the other. Fixed: once a bot reaches the enemy area, it searches on its own.
+- **Wider doors:** warehouse doorways went from 1.4 to 1.8 m, so nobody snags on the frame.
+
+**Other changes:**
+- Maps now share a base (`GameMap`): walls with doors and windows, mirrored pieces, mood settings, spawn points, bot navigation and cover spots. The practice range uses it too.
+- LAN and solo games play on Cinder Yard. The two-human network test uses the open range, because it needs the spawns to see each other for long shots.
+- Version 0.5.0.
+
+**All tests:** map 11, bots 17, full bot matches on Cinder Yard (easy / normal / hard), bots over LAN 12 + solo 3, network 26, match 27, gunplay 28, movement 12.
+
+**Next:** Windows + Mac builds on GitHub Releases, and the real LAN test with her PS5 controller.

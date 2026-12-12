@@ -34,7 +34,7 @@ const CLOSE_AWARENESS := 6.0  ## notices you this close even from behind
 
 var player: Player
 var match_node: Match
-var map: RangeMap
+var map: GameMap
 var level := "normal"
 var role := "anchor"          ## "anchor" pushes with the team, "flanker" goes wide
 var mode: int = Mode.IDLE
@@ -69,6 +69,7 @@ var _last_seen_enemy := -99.0
 var _no_shot := 0.0             ## how long we've had a target but no clear line to it
 var _reposition_until := -1.0   ## committed to moving to a new angle until then
 var _roam := Vector3.INF
+var _flank_sign := 1.0          ## which way this bot swings round when flanking (re-rolled each round)
 var _rng := RandomNumberGenerator.new()
 
 
@@ -85,7 +86,7 @@ func _physics_process(delta: float) -> void:
 	if player == null or not multiplayer.is_server():
 		return
 	if map == null:
-		map = get_tree().get_first_node_in_group("map") as RangeMap
+		map = get_tree().get_first_node_in_group("map") as GameMap
 	_t += delta
 	var i := PlayerInput.new()
 	var phase := match_node.phase if match_node else Match.Phase.LIVE
@@ -111,6 +112,7 @@ func _physics_process(delta: float) -> void:
 
 func _reset_round_memory() -> void:
 	_known.clear()
+	_flank_sign = 1.0 if _rng.randf() < 0.5 else -1.0
 	_roam = Vector3.INF
 	_reposition_until = -1.0
 	_no_shot = 0.0
@@ -527,10 +529,11 @@ func _flank(i: PlayerInput, delta: float) -> void:
 	if _flank_spot == Vector3.INF or _flank_spot.distance_to(lk) > 25.0:
 		var away := player.global_position - lk
 		away.y = 0
-		var side := Vector3(-away.z, 0, away.x).normalized() * (1.0 if player.name.hash() % 2 == 0 else -1.0)
+		var side := Vector3(-away.z, 0, away.x).normalized() * _flank_sign
 		var spot := lk + side * 11.0 + away.normalized() * 7.0
-		spot.x = clampf(spot.x, -27.0, 27.0)
-		spot.z = clampf(spot.z, -27.0, 27.0)
+		var ext := map.half_extents if map else Vector2(27, 27)
+		spot.x = clampf(spot.x, -ext.x, ext.x)
+		spot.z = clampf(spot.z, -ext.y, ext.y)
 		_flank_spot = _nav_point(spot)
 	var d := _flank_spot.distance_to(player.global_position)
 	if d < 2.0:
@@ -541,23 +544,25 @@ func _flank(i: PlayerInput, delta: float) -> void:
 
 
 func _advance(i: PlayerInput, delta: float) -> void:
-	# Stick with the team: a teammate who's up and far away comes first.
-	var mates := _mates().filter(func(m): return m.health.is_up())
-	var goal := _enemy_side()
-	if not mates.is_empty():
-		var lead: Player = _closest(mates)
-		var gap := lead.global_position.distance_to(player.global_position)
-		if gap > 10.0 and role != "flanker":
-			goal = lead.global_position
-		elif gap < 10.0:
-			goal = lead.global_position.lerp(_enemy_side(), 0.35)
-	if _roam == Vector3.INF and goal.distance_to(_enemy_side()) < 0.1 and _path_done(goal):
-		_roam = _random_spot_near(_enemy_side(), 14.0)
+	var side := _enemy_side()
+	var quiet := _t - _last_seen_enemy > 6.0
+	# Made it to the enemy's area and found nobody: search it, spot by spot.
+	if _roam == Vector3.INF and Vector2(player.global_position.x - side.x, player.global_position.z - side.z).length() < 6.0:
+		_roam = _random_spot_near(side, 18.0)
 	if _roam != Vector3.INF:
-		goal = _roam
-		if _path_done(_roam) or Vector2(_roam.x - player.global_position.x, _roam.z - player.global_position.z).length() < 1.0:
-			_roam = _random_spot_near(_enemy_side(), 14.0)
-	_move_to(i, goal, delta, _t - _last_seen_enemy > 6.0)
+		var d := Vector2(_roam.x - player.global_position.x, _roam.z - player.global_position.z).length()
+		if d < 1.2 or _path_done(_roam):
+			_roam = _random_spot_near(side, 18.0)
+		_move_to(i, _roam, delta, quiet)
+		return
+	# On the way there: the anchor doesn't run off without its teammate.
+	var goal := side
+	var mates := _mates().filter(func(m): return m.health.is_up())
+	if role != "flanker" and not mates.is_empty():
+		var lead: Player = _closest(mates)
+		if lead.global_position.distance_to(player.global_position) > 10.0:
+			goal = lead.global_position
+	_move_to(i, goal, delta, quiet)
 
 
 func _random_spot_near(center: Vector3, radius: float) -> Vector3:
@@ -576,6 +581,8 @@ func _path_done(goal: Vector3) -> bool:
 
 
 func _enemy_side() -> Vector3:
+	if map:
+		return map.team_area(1 - player.team)
 	return Vector3(0, 0, -20.0) if player.team == 0 else Vector3(0, 0, 20.0)
 
 

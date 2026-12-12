@@ -10,6 +10,7 @@ const PAUSE_SCRIPT := preload("res://ui/pause_menu.gd")
 const START_HOLD := 1.0
 const BOT_NAMES := ["Hale", "Wren", "Moss", "Pike", "Cole", "Vale", "Reed", "Lark"]
 
+var map: GameMap
 var players_root: Node3D
 var spawner: MultiplayerSpawner
 var match_node: Match
@@ -21,7 +22,7 @@ var _start_held := 0.0
 
 
 func _ready() -> void:
-	var map := RangeMap.new()
+	map = RangeMap.new() if Net.map_name == "range" else CinderYard.new()
 	map.name = "Map"
 	add_child(map)
 
@@ -141,7 +142,7 @@ func _server_add_player(id: int) -> void:
 	var t := _human_team()
 	if match_node.team_count(t) >= Match.TEAM_SIZE:
 		_remove_bot(t)
-	var spawn: Array = RangeMap.SPAWNS[t * 2 + mini(match_node.team_count(t), 1)]
+	var spawn: Array = map.spawn_point(t, mini(match_node.team_count(t), 1))
 	spawner.spawn({"id": id, "pos": spawn[0], "yaw": spawn[1], "name": _names.get(id, "Player"), "team": t})
 
 
@@ -189,7 +190,7 @@ func _add_bot(t: int) -> void:
 			bot_name = n
 			break
 	_bot_names_used[bot_name] = true
-	var spawn: Array = RangeMap.SPAWNS[t * 2 + mini(match_node.team_count(t) + _pending[t], 1)]
+	var spawn: Array = map.spawn_point(t, mini(match_node.team_count(t) + _pending[t], 1))
 	_pending[t] += 1
 	spawner.spawn({"id": 1, "node": "Bot%d" % _bot_serial, "bot": true, "pos": spawn[0], "yaw": spawn[1],
 		"name": bot_name + " (bot)", "team": t})

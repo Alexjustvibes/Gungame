@@ -17,6 +17,7 @@ func _ready() -> void:
 			role = a.substr(7)
 	Net.loopback_only = true
 	Net.fill_bots = false  # this test is about two humans; bots have their own test
+	Net.map_name = "range"  # open range: the two spawns can see each other for the long shots
 	Net.player_name = role.to_upper()
 	Controls.using_gamepad = true  # headless has no mouse to capture
 	# This node must survive the scene change into the game, so move it to the root.
@@ -198,7 +199,7 @@ func _client() -> void:
 	var revived := await _wait_for(func(): return not me.is_dead and me.health.hp == 100.0, 8.0)
 	_check("I respawn with full HP", revived, "after %.1f s" % ((Time.get_ticks_msec() - t) / 1000.0))
 	await get_tree().physics_frame
-	var spawn: Vector3 = RangeMap.SPAWNS[2][0]  # RUST's first spawn
+	var spawn: Vector3 = (get_tree().get_first_node_in_group("map") as GameMap).spawn_point(1, 0)[0]  # RUST's first spawn
 	_check("back at my spawn point with full ammo", me.global_position.distance_to(spawn) < 1.0 and me.combat.mag() == 5,
 		"%.1f m from spawn, mag %d" % [me.global_position.distance_to(spawn), me.combat.mag()])
 	var m: Match = get_tree().current_scene.match_node

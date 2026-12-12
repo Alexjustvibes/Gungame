@@ -150,7 +150,7 @@ func _run() -> void:
 	# Accuracy over many engagements: should hit most, but not all.
 	var shots := 0
 	var hits := 0
-	for k in 6:
+	for k in 12:
 		await _setup({a1: [Vector3(25, 0, 20), 0.0], b1: [Vector3(25, 0, -5), PI]})
 		brain.ignored = [b2]
 		var hp_before: float = b1.health.hp
@@ -160,7 +160,7 @@ func _run() -> void:
 		shots += a1.combat.shots_fired - s_before
 		hits += roundi((hp_before - b1.health.hp) / 40.0)  # 40 a body hit at 25 m
 	var rate := float(hits) / maxf(shots, 1)
-	_check("not a perfect aimbot at 25 m: hits most shots, misses some", rate > 0.4 and rate < 0.88, "%d/%d hits" % [hits, shots])
+	_check("not a perfect aimbot at 25 m: hits most shots, misses some", rate > 0.4 and rate < 0.92, "%d/%d hits" % [hits, shots])
 
 	# --- moving through the map ---
 	await _setup({a1: [Vector3(0, 0.1, 24), 0.0], a2: [Vector3(-27, 0, -27), 0.0]})

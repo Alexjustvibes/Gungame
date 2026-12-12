@@ -27,6 +27,7 @@ var loopback_only := false
 var fill_bots := true          ## host: bots take any empty slots
 var bot_level := "normal"      ## easy / normal / hard
 var solo := false              ## "Play vs bots": no network at all
+var map_name := "yard"         ## "yard" (Cinder Yard) or "range" (the open test range; network tests use it)
 ## "ip" -> {ip, port, name, players, max, version, seen}
 var found_hosts := {}
 var last_error := ""

@@ -26,7 +26,7 @@ Me (Windows, keyboard/mouse) and my friend (Mac, PS5 controller) download the ga
 - [x] 6. **LAN multiplayer with auto-discovery** ✅ Built. A 2-copy network test passes 20/20 (discovery, join, synced movement, host-checked hits both ways, death + respawn). 🧑 Optional: try two windows on this PC.
 - [x] 7. **2v2 match rules** ✅ Built. Teams, lobby, rounds (first to 4), downed/revive/finish, bleed-out, no friendly fire, spectating, kill feed. Match test 27/27, network test 26/26, and 2 real bugs fixed along the way.
 - [x] 8. **Bots** ✅ Built. They fill empty seats (you two vs 2 bots), have easy/normal/hard skill, a "Play vs bots" solo mode, can see and hear, aim like a human, use cover, flank, revive and finish, and manage scarce ammo. 17 behaviour checks, full bot-vs-bot matches at all 3 skills, and a LAN test with bots.
-- [ ] 9. **Greybox map** with cover, flanks and bot navigation (🤖)
+- [x] 9. **Greybox map: Cinder Yard** ✅ Built. A mirror-symmetric freight yard at dusk with a warehouse, office, boxcars and loading dock. Spawn pockets can't be seen from across the map, there are three routes, and cover is always within 6 m. Map checks 11/11, and bots play balanced matches on it.
 - [ ] 10. **Windows + Mac builds on GitHub Releases, LAN test with her PS5 pad** (🧑 + 🤖)
 - [ ] 11. **Our own touches** (🧑 decides, 🤖 builds)
 

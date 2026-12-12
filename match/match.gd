@@ -275,7 +275,8 @@ func _respawn(p: Player) -> void:
 	var t: int = teams.get(str(p.name), 0)
 	var mates := team_players(t)
 	var slot := mates.find(p)
-	var spawn: Array = RangeMap.SPAWNS[t * 2 + clampi(slot, 0, 1)]
+	var map := get_tree().get_first_node_in_group("map") as GameMap
+	var spawn: Array = map.spawn_point(t, clampi(slot, 0, 1))
 	p.health.reset()
 	var owner_id := p.get_multiplayer_authority()
 	if owner_id == multiplayer.get_unique_id():
