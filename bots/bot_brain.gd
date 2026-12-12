@@ -30,6 +30,8 @@ const PROFILES := {
 }
 const HEAR_RANGE := 45.0
 const MEMORY := 12.0          ## seconds a last-known position stays useful
+## Within this of the enemy area, stop heading for it and start searching it.
+const ARRIVE_RADIUS := 6.0
 const CLOSE_AWARENESS := 6.0  ## notices you this close even from behind
 
 var player: Player
@@ -547,7 +549,7 @@ func _advance(i: PlayerInput, delta: float) -> void:
 	var side := _enemy_side()
 	var quiet := _t - _last_seen_enemy > 6.0
 	# Made it to the enemy's area and found nobody: search it, spot by spot.
-	if _roam == Vector3.INF and Vector2(player.global_position.x - side.x, player.global_position.z - side.z).length() < 6.0:
+	if _roam == Vector3.INF and Vector2(player.global_position.x - side.x, player.global_position.z - side.z).length() < ARRIVE_RADIUS:
 		_roam = _random_spot_near(side, 18.0)
 	if _roam != Vector3.INF:
 		var d := Vector2(_roam.x - player.global_position.x, _roam.z - player.global_position.z).length()

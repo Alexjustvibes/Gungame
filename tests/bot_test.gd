@@ -165,8 +165,13 @@ func _run() -> void:
 	# --- moving through the map ---
 	await _setup({a1: [Vector3(0, 0.1, 24), 0.0], a2: [Vector3(-27, 0, -27), 0.0]})
 	_hide_enemies()
-	var arrived := await _wait_for(func(): return Vector2(a1.global_position.x, a1.global_position.z).distance_to(Vector2(0, -20)) < 4.0, 30.0)
+	# Arrived = close enough that the bot switches to searching the area
+	# (after that it wanders between spots there, so a tighter check is luck).
+	var side := brain._enemy_side()
+	var arrived := await _wait_for(func(): return Vector2(a1.global_position.x - side.x, a1.global_position.z - side.z).length() < BotBrain.ARRIVE_RADIUS + 0.5, 30.0)
 	_check("walks across the map, around the walls, to the far side", arrived >= 0.0, "%.1f s, now at %s" % [arrived, a1.global_position.snapped(Vector3.ONE * 0.1)])
+	var searching := await _wait_for(func(): return brain._roam != Vector3.INF, 3.0)
+	_check("then starts searching the enemy area", searching >= 0.0)
 
 	# --- reviving a teammate ---
 	await _setup({a1: [Vector3(20, 0, 20), 0.0], a2: [Vector3(10, 0, 18), 0.0]})

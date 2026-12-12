@@ -270,4 +270,8 @@ Only new network data: one small number (weapon + reload/heal/swap) sent when it
 ![ASH](docs/soldiers_ash.png)
 ![RUST](docs/soldiers_rust.png)
 
-**Found along the way:** the bot "walks across the map" check fails about 1 in 5 runs, on the old code too. A bot sometimes gets stuck near the warehouse. To fix next.
+**Found along the way:** the bot "walks across the map" check failed about 1 in 5 runs, on the old code too.
+
+**Fixed (same day):** the bot was never stuck. Logging its path showed it crossing the map in ~8 s every time. Once within **6 m** of the enemy area it switches to searching random spots there (by design), but the test wanted it within **4 m**. Whether it passed depended on which search spot it rolled first: sometimes it walked away and paced around for 30 s. Now both use one constant (`BotBrain.ARRIVE_RADIUS`), and the test also checks the bot starts searching once it arrives. 10/10 runs pass, ~7.5 s each.
+
+**Lesson:** a "stuck" bot in a log can be a bot doing exactly what you told it to; check the goal before blaming the pathfinding.
