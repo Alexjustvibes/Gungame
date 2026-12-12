@@ -33,6 +33,8 @@ const PROMPTS := {
 	"reload": ["R", "□"],
 	"interact": ["E", "△"],
 	"swap_shoulder": ["Q", "R3"],
+	"switch_weapon": ["Tab / 1", "D-pad ↑"],
+	"heal": ["F (hold)", "D-pad ↓ (hold)"],
 	"pause": ["Esc", "Options"],
 }
 
@@ -59,6 +61,8 @@ func _register_actions() -> void:
 	_action("reload", 0.5, [_key(KEY_R), _joy(JOY_BUTTON_X)])
 	_action("interact", 0.5, [_key(KEY_E), _joy(JOY_BUTTON_Y)])
 	_action("swap_shoulder", 0.5, [_key(KEY_Q), _joy(JOY_BUTTON_RIGHT_STICK)])
+	_action("switch_weapon", 0.5, [_key(KEY_TAB), _key(KEY_1), _key(KEY_2), _joy(JOY_BUTTON_DPAD_UP)])
+	_action("heal", 0.5, [_key(KEY_F), _joy(JOY_BUTTON_DPAD_DOWN)])
 	_action("pause", 0.5, [_key(KEY_ESCAPE), _joy(JOY_BUTTON_START)])
 
 

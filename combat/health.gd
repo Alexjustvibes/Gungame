@@ -1,0 +1,43 @@
+class_name Health
+extends Node
+## Hit points with no regeneration. The only way back up is a health kit.
+
+signal damaged(amount: float, is_head: bool, from: Node)
+signal healed(amount: float)
+signal died(from: Node)
+
+@export var max_hp := 100.0
+var hp := 100.0
+var dead := false
+
+
+func _ready() -> void:
+	hp = max_hp
+
+
+func take_damage(amount: float, is_head := false, from: Node = null) -> void:
+	if dead or amount <= 0.0:
+		return
+	hp = maxf(hp - amount, 0.0)
+	damaged.emit(amount, is_head, from)
+	if hp <= 0.0:
+		dead = true
+		died.emit(from)
+
+
+func heal(amount: float) -> void:
+	if dead:
+		return
+	var before := hp
+	hp = minf(hp + amount, max_hp)
+	if hp > before:
+		healed.emit(hp - before)
+
+
+func reset() -> void:
+	hp = max_hp
+	dead = false
+
+
+func fraction() -> float:
+	return hp / max_hp

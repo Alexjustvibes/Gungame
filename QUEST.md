@@ -21,8 +21,8 @@ Me (Windows, keyboard/mouse) and my friend (Mac, PS5 controller) download the ga
 - [x] 1. **Install Godot** (🧑). 4.7.2 is on the Desktop. Her Mac doesn't need it, since she downloads the built game.
 - [x] 2. **Project skeleton** (🤖). Keyboard/mouse + PS5 controls, folders, quest files.
 - [x] 3. **GitHub repo** (🤖). Public repo, pushed after every step.
-- [ ] 4. **Third-person controller** (🤖 built + 12 automated checks pass · 🧑 **feel check needed**)
-- [ ] 5. **Gritty gunplay core** (🤖 · 🧑 feel check and tuning)
+- [x] 4. **Third-person controller** ✅ Built, 12/12 checks pass, and the feel check passed ("feels good").
+- [ ] 5. **Gritty gunplay core** (🤖 built + 28 automated checks pass · 🧑 **feel check needed**)
 - [ ] 6. **LAN multiplayer with auto-discovery** (🤖)
 - [ ] 7. **2v2 match rules:** elimination rounds, downed/revive/finish, scoring (🤖)
 - [ ] 8. **Bots** that fill empty slots, use cover, flank, revive (🤖)

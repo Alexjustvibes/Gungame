@@ -14,3 +14,5 @@ var crouch_pressed := false     ## true only on the tick the button went down
 var reload_pressed := false
 var interact := false
 var swap_shoulder_pressed := false
+var swap_weapon_pressed := false
+var heal := false               ## held: healing only completes if held the whole time

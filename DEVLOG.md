@@ -28,3 +28,39 @@
 **Automated checks (`tests/movement_test.tscn`): 12/12 pass.** They cover gradual walk build-up, top speeds, aim blocking sprint, stopping in 0.3 s, crouch speed, no sideways sprint, staying crouched in the tunnel, walls, the ramp, and the pitch clamp.
 
 **Next:** 🧑 feel check in the test range with both keyboard/mouse and a controller.
+
+**Feel check:** ✅ "Feels good." On to gunplay.
+
+---
+
+## Entry #2: Gritty Gunplay Core 🤖
+**2026-12-12**
+
+**Two original guns** (all numbers live in `weapons/weapon_data.gd` for tuning):
+| | Drover Carbine (primary) | Tally Pistol (sidearm) |
+|---|---|---|
+| Damage body / head | 40 / 80 | 22 / 44 |
+| Shots to kill (100 HP) | 3 body, or head + body | 5 body |
+| Fire | semi-auto, 0.45 s | semi-auto, 0.24 s |
+| Mag / starting reserve | 5 / 10 | 8 / 16 |
+| Reload | 2.3 s | 1.5 s |
+| Full damage to | 35 m (60% by 70 m) | 15 m (50% by 40 m) |
+
+**The feel rules, all built:**
+- **Sway** drifts slowly. It's small when you stand still, about 3× bigger when you move, it gets shaky fast and settles slowly (still shaky half a second after you stop), and crouching steadies it. You see the sway on screen, so what you see is where the bullet goes.
+- **Recoil** kicks hard. About half recovers on its own and the rest stays, so you pull it back down yourself.
+- **No crosshair until you aim.** Hip fire has a 4° cone, roughly 40× worse than aiming.
+- **Bullets leave the gun, not the camera.** Cover between you and the target blocks the shot even if the over-the-shoulder camera can see past it. Crouch-aiming **pops you up** over waist-high cover, which also exposes your head and chest to return fire.
+- **Sprinting** can't shoot and cancels reloads. Switching weapons takes 0.5–0.7 s.
+- **Health:** 100 HP with **no regen**. A health kit heals +60 but takes **4 seconds of holding** the button. You crawl while healing, can't aim or shoot, and letting go cancels it (you keep the kit). You start with 1 kit.
+- **Controller aim slowdown:** with a pad, the right stick slows while your reticle is over an enemy. There's no pull or snap.
+- **Hit feedback:** hitmarker (red for headshots, bigger on a kill), a tick sound, the target flashes, and the screen edge bleeds red when you're hurt.
+- **Sounds are generated in code** (filtered noise + a low thump), so there are no sound files to license yet.
+
+**Range:** 6 dummies with real head/body hitboxes. One is close, one is crouched behind waist-high cover (headshot only), one strafes at mid range, one is at long range, one strafes far away, and one is up on the platform. They fall over and stand back up after 3 s. **K** hurts you 25 to test healing.
+
+**Bug the tests caught:** aiming and firing on the same frame fired from the *hip* (the aim state was a frame late). Fixed.
+
+**Automated checks: 28/28 gunplay + 12/12 movement pass.** They cover shots-to-kill, headshots, falloff, semi-auto, fire-rate cap, mag/reserve, reload timing, sprint cancelling reloads, no sprint-shooting, switch timing, heal timing/cancel/slow/no-shoot, no regen, walls blocking, crouch-aim popping over cover, recoil climb, sway grow/settle, and hip vs aimed spread.
+
+**Next:** 🧑 feel check with mouse and controller, then LAN multiplayer.

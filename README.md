@@ -3,7 +3,7 @@
 A gritty, slow, scarce-ammo **2v2 third-person team shooter** built in Godot 4.7.
 Two players on the same network plus bots, with Windows and macOS supported and keyboard/mouse or a PS5 controller.
 
-> Work in progress. Right now it has the movement/camera test range only.
+> Work in progress. Right now it has a firing-range test level with movement, gunplay and target dummies.
 
 ## Play (once builds are posted)
 Download the build for your system from the **Releases** page.
@@ -20,10 +20,14 @@ Download the build for your system from the **Releases** page.
 | Sprint (hold) | Shift | L3 |
 | Crouch | C / Ctrl | ○ |
 | Reload | R | □ |
+| Switch weapon | Tab / 1 / 2 | D-pad ↑ |
+| Heal (hold) | F | D-pad ↓ |
 | Interact / revive | E | △ |
 | Swap shoulder | Q | R3 |
 | Pause / free mouse | Esc | Options |
 
 ## Develop
 Open `project.godot` in **Godot 4.7.2** and press F5.
-Movement checks: `Godot_console --headless --path . res://tests/movement_test.tscn`
+Automated checks (headless):
+- `Godot_console --headless --path . res://tests/movement_test.tscn`
+- `Godot_console --headless --path . res://tests/gunplay_test.tscn`
