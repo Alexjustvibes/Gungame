@@ -235,3 +235,17 @@ It takes about 1.5 minutes and costs nothing (free for public repos). No 1.3 GB 
 **Added:** app icon (rust crosshair), `RELEASE_NOTES.md` (download + first-launch help for Mac Gatekeeper, Windows SmartScreen and firewall, PS5 pairing), `docs/LAN_TEST.md` (the checklist for the real test).
 
 **Next (🧑):** the real LAN test: me on Windows, her on the Mac with the PS5 controller.
+
+---
+
+## Entry #8: "The bots aren't doing anything" 🐛
+**2026-12-12**
+
+**What happened:** I launched the game and the bots just stood there. They weren't broken: bots wait in the lobby until the host **holds Enter** to start the match, but **nothing on screen said so**. A UI problem, not an AI problem.
+
+**Fixes (v0.5.1):**
+- **Play vs bots (solo)** now starts the match by itself ~2 s after loading, and again after each match.
+- The lobby shows **"Bots wait here until the match starts"** above the start prompt.
+- New **`--selftest`** flag for the real build (`Gungame.exe --headless -- --selftest`): starts a solo match and checks every bot moves. Passes headless and in a real window (3 bots moving 10 s in).
+
+**Lesson:** if the player has to press a hidden button for the game to "work", the game looks broken. Say it on screen, or don't make them press it.

@@ -292,7 +292,12 @@ func _update_match_ui(delta: float, vp: Vector2) -> void:
 	_lobby.visible = m.phase == Match.Phase.LOBBY
 	if _lobby.visible:
 		var lines := ["%s  switch team" % Controls.prompt("switch_team")]
-		if multiplayer.is_server():
+		var has_bots := m.all_players().any(func(p): return p.is_bot)
+		if has_bots:
+			lines.insert(0, "Bots wait here until the match starts")
+		if Net.solo:
+			lines = ["Match starting..."]
+		elif multiplayer.is_server():
 			if m.can_start():
 				var bar := ""
 				if _start_progress > 0.0:
@@ -303,7 +308,7 @@ func _update_match_ui(delta: float, vp: Vector2) -> void:
 		else:
 			lines.append("Waiting for the host to start")
 		_lobby.text = "\n".join(lines)
-		_lobby.size = Vector2(vp.x, 60)
+		_lobby.size = Vector2(vp.x, 90)
 		_lobby.position = Vector2(0, vp.y * 0.72)
 
 

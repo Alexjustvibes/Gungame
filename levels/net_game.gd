@@ -59,6 +59,8 @@ func _ready() -> void:
 		_server_add_player(1)
 		match_node.team_changed.connect(_assign_bot_roles)
 		_fill_bots.call_deferred()
+		if Net.solo:
+			_solo_autostart()
 	else:
 		multiplayer.connected_to_server.connect(func():
 			_rpc_hello.rpc_id(1, Net.player_name, Net.version()))
@@ -92,6 +94,17 @@ func _lobby_controls(delta: float) -> void:
 	else:
 		_start_held = 0.0
 	hud.call("set_start_progress", _start_held / START_HOLD)
+
+
+## Solo vs bots: no lobby to sit in. Start as soon as the bots are in,
+## and again after each match.
+func _solo_autostart() -> void:
+	while is_inside_tree():
+		await get_tree().create_timer(2.0).timeout
+		if not is_inside_tree():
+			return
+		if match_node.phase == Match.Phase.LOBBY and match_node.can_start():
+			match_node.server_start_match()
 
 
 func _paused() -> bool:

@@ -1,5 +1,9 @@
 **Gungame**: a gritty, slow, scarce-ammo 2v2 third-person shooter for your home network. You and a friend vs bots, or solo vs bots.
 
+## What's new in 0.5.1
+- **Play vs bots (solo)** starts the match by itself: no lobby, no button to find.
+- The lobby now says it: **bots wait there until the host starts the match** (hold Enter / D-pad →).
+
 ## Download
 - **Windows:** `Gungame-…-windows.zip`. Unzip it and run `Gungame.exe`.
 - **Mac** (Apple Silicon or Intel, macOS 11+): `Gungame-…-mac.zip`. Unzip it and drag **Gungame** into **Applications**.
@@ -22,6 +26,6 @@
 1. Both computers on the **same Wi‑Fi**.
 2. One person clicks **Host LAN game**. The other waits on the main menu: the game appears under **Games on your network**.
 3. Not showing up? On the host's menu, read **This computer: 192.168.x.x**, then type that into **Join IP** on the other computer.
-4. In the lobby, the host **holds Enter / D-pad →** to start. Bots fill the empty seats.
+4. In the lobby, the host **holds Enter / D-pad →** to start. Bots fill the empty seats and **stand still until the match starts**.
 
 **Controller:** L2 aim · R2 fire · □ reload · △ hold to revive/finish · ○ crouch · L3 sprint · R3 swap shoulder · D-pad ↑ switch weapon · D-pad ↓ hold to heal · D-pad ← switch team (lobby) · Options menu.

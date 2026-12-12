@@ -42,6 +42,8 @@ var _my_ips: Array[String] = []
 
 
 func _ready() -> void:
+	if "--selftest" in OS.get_cmdline_user_args():
+		_selftest.call_deferred()
 	multiplayer.connection_failed.connect(func(): leave("Couldn't connect to that game."))
 	multiplayer.server_disconnected.connect(func(): leave("The host left the game."))
 	_load_settings()
@@ -234,6 +236,38 @@ func _is_172_private(ip: String) -> bool:
 		return false
 	var second := int(ip.split(".")[1])
 	return second >= 16 and second <= 31
+
+
+# --- self-check -------------------------------------------------------------------
+
+## Run the real build with  -- --selftest  (e.g. Gungame.exe --headless -- --selftest):
+## starts a solo match, checks the bots get moving, prints the result and quits.
+func _selftest() -> void:
+	player_name = "Selftest"
+	play_solo()
+	var tree := get_tree()
+	var t := 0.0
+	var bots: Array = []
+	var start := {}
+	while t < 30.0:
+		await tree.create_timer(0.5).timeout
+		t += 0.5
+		var game := tree.current_scene
+		var m := game.get_node_or_null("Match") if game else null
+		if m == null or m.phase != Match.Phase.LIVE:
+			continue
+		if bots.is_empty():
+			bots = game.get_node("Players").get_children().filter(func(p): return p.is_bot)
+			for b in bots:
+				start[b] = b.global_position
+			continue
+		var moved := bots.filter(func(b): return is_instance_valid(b) and b.global_position.distance_to(start[b]) > 5.0)
+		if moved.size() == bots.size():
+			print("SELFTEST PASS: %d bots moving %.1f s into the game" % [bots.size(), t])
+			tree.quit(0)
+			return
+	print("SELFTEST FAIL: bots didn't move (found %d bots)" % bots.size())
+	tree.quit(1)
 
 
 # --- settings ------------------------------------------------------------------
