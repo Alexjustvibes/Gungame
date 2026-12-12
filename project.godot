@@ -1,0 +1,29 @@
+; Engine configuration file.
+; Gungame: a gritty 2v2 third-person tactical shooter (LAN, PC + Mac, keyboard/mouse + PS5 controller).
+; Input actions are registered in code by the Controls autoload (res://autoload/controls.gd),
+; so keyboard/mouse and gamepad bindings live in one readable place.
+
+config_version=5
+
+[application]
+
+config/name="Gungame"
+run/main_scene="res://levels/test_range.tscn"
+config/features=PackedStringArray("4.7", "Forward Plus")
+
+[autoload]
+
+Controls="*res://autoload/controls.gd"
+
+[display]
+
+window/size/viewport_width=1600
+window/size/viewport_height=900
+
+[physics]
+
+common/physics_ticks_per_second=60
+
+[rendering]
+
+anti_aliasing/quality/msaa_3d=2

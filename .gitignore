@@ -1,0 +1,10 @@
+# Godot cache and import data (regenerated automatically)
+.godot/
+*.translation
+
+# Exported builds go on GitHub Releases, not in the repo
+builds/
+
+# OS junk
+.DS_Store
+Thumbs.db

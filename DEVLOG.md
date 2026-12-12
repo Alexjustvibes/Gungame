@@ -1,0 +1,30 @@
+# 📜 DEVLOG: GUNGAME, First Playable 2v2
+
+## Entry #0: Quest Accepted
+**2026-12-12 11:47 PST**
+
+**Main Quest:** me (Windows, keyboard/mouse) and my friend (Mac, PS5 controller) download the game from GitHub, find each other on our home Wi‑Fi, and play a full 2v2 elimination match with bots. The gunplay feels heavy, scarce and tense.
+
+**Where it came from:** I love the slow, gritty team multiplayer of the survival-shooter genre and wanted my own version I could add my own ideas to. The plan is to keep the essence (weight, scarcity, vulnerability, teamwork) and build everything ourselves.
+
+**Starting hypothesis:** the "essence" isn't secret numbers, it's design rules: momentum, committed sprinting, aim-only reticle, no regen, slow heals, downed states. Those can be built, tested and then tuned by playing.
+
+---
+
+## Entry #1: Skeleton + Third-Person Controller 🤖
+**2026-12-12**
+
+**What's in:**
+- **Controls autoload** (`autoload/controls.gd`) registers every action for keyboard/mouse *and* gamepad. The PS5 layout is L2 aim, R2 fire, L3 sprint, ○ crouch, □ reload, △ interact, R3 shoulder swap, Options pause. The right stick uses a response curve for fine aim plus a turn boost when held at the edge. On-screen prompts switch between keyboard and PlayStation glyphs automatically.
+- **`PlayerInput`**: one struct for "what this player wants to do this tick." Today the keyboard/pad fills it. Later the network and the bots will fill the exact same struct.
+- **Player controller** (`player/player.gd`):
+  - Walk 3.3 m/s, sprint 5.5 (forward only, cancelled by aiming), crouch 1.7, aim-walk 1.9, crouch-aim 1.3
+  - Speed builds up over a few tenths of a second and stops in ~0.3 s, and reversing direction brakes first
+  - The body turns toward movement with weight (wider turns while sprinting) and snaps to the camera while aiming
+  - Over-the-shoulder camera with collision (no clipping into walls), a shoulder swap, aim zoom, a slight FOV push when sprinting, and heavier footfall bob when sprinting
+  - Crouch toggle with a ceiling check, so you can't stand up inside a low tunnel
+- **Test range:** greybox with waist-high cover, shoulder-high crates, full walls, a crawl tunnel, a ramp to a platform and a long lane. Overcast, foggy, desaturated.
+
+**Automated checks (`tests/movement_test.tscn`): 12/12 pass.** They cover gradual walk build-up, top speeds, aim blocking sprint, stopping in 0.3 s, crouch speed, no sideways sprint, staying crouched in the tunnel, walls, the ramp, and the pitch clamp.
+
+**Next:** 🧑 feel check in the test range with both keyboard/mouse and a controller.
