@@ -249,3 +249,25 @@ It takes about 1.5 minutes and costs nothing (free for public repos). No 1.3 GB 
 - New **`--selftest`** flag for the real build (`Gungame.exe --headless -- --selftest`): starts a solo match and checks every bot moves. Passes headless and in a real window (3 bots moving 10 s in).
 
 **Lesson:** if the player has to press a hidden button for the game to "work", the game looks broken. Say it on screen, or don't make them press it.
+
+---
+
+## Entry #9: Soldiers instead of blobs 🎨
+**2026-12-12**
+
+Players were capsules. Now each one is a **soldier built from simple shapes** (no downloaded assets): helmet and goggles, vest with mag pouches, backpack and bedroll, gloves, boots, knee pads, a rifle with stock/mag/scope and a pistol. Team colour is on the sleeves plus a bright armband (ASH slate blue, RUST rust brown).
+
+**Animated in code** (`player/soldier.gd`), from state every computer already has:
+- legs step with real speed and direction (strafing while aiming looks right), running leans forward with the rifle across the chest
+- aiming shoulders the gun and follows your look up/down
+- crouch drops to one knee; reload reaches to the belt; heal brings both hands to the chest; weapon swap lowers the gun
+- downed crawls on hands and knees; dead lies on the back
+
+Only new network data: one small number (weapon + reload/heal/swap) sent when it changes.
+
+**Hit areas still match:** new `tests/soldier_test` checks the head sits inside the head hit area in every pose, both facings (always within 5 cm). Downed players' body hit area now lies along the ground like the crawl. `-- --shots` saves the screenshots below.
+
+![ASH](docs/soldiers_ash.png)
+![RUST](docs/soldiers_rust.png)
+
+**Found along the way:** the bot "walks across the map" check fails about 1 in 5 runs, on the old code too. A bot sometimes gets stuck near the warehouse. To fix next.

@@ -62,7 +62,7 @@ jobs:
         run: |
           G=~/godot/godot
           failed=0
-          for t in movement_test gunplay_test match_test map_test bot_test; do
+          for t in movement_test gunplay_test match_test map_test bot_test soldier_test; do
             echo "== $t"
             timeout 600 $G --headless --path . res://tests/$t.tscn --fixed-fps 60 > /tmp/$t.log 2>&1
             grep -E "PASS|FAIL|RESULT" /tmp/$t.log

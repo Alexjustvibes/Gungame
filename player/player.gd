@@ -82,6 +82,7 @@ var net_pos := Vector3.ZERO
 var net_vel := Vector3.ZERO
 var net_body_yaw := 0.0
 var net_stance := 0
+var net_gear := 0             ## weapon + 8 * action (reload/swap/heal), for the soldier's animation
 
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var _bob_time := 0.0
@@ -90,6 +91,7 @@ var _crouch_lerp := 0.0
 var _pop_lerp := 0.0
 var _down_lerp := 0.0
 var _name_tag: Label3D
+var soldier: Soldier
 
 @onready var body: Node3D = $Body
 @onready var collision: CollisionShape3D = $CollisionShape3D
@@ -138,9 +140,10 @@ func _ready() -> void:
 	_cam_height = cam_height_stand
 	camera.current = is_local
 	add_to_group("players")
-	var mesh := $Body/Mesh as MeshInstance3D
-	mesh.mesh = mesh.mesh.duplicate()
-	(mesh.mesh as CapsuleMesh).material = (mesh.mesh as CapsuleMesh).material.duplicate()
+	soldier = Soldier.new()
+	soldier.name = "Soldier"
+	body.add_child(soldier)
+	soldier.setup(self)
 	if is_local:
 		add_to_group("local_player")
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -225,6 +228,14 @@ func _physics_process(delta: float) -> void:
 	net_vel = velocity
 	net_body_yaw = body.rotation.y
 	net_stance = stance
+	net_gear = gear()
+
+
+## Current weapon and action as one small number (see net_gear).
+func gear() -> int:
+	if is_puppet():
+		return net_gear
+	return combat.current + 8 * combat.action
 
 
 func _puppet_update(delta: float) -> void:
@@ -353,10 +364,6 @@ func _process(delta: float) -> void:
 	_down_lerp = lerpf(_down_lerp, 1.0 if is_downed else 0.0, 1.0 - exp(-6.0 * delta))
 	_cam_height = lerpf(_cam_height, 0.75, _down_lerp)
 
-	# Body visual squashes down when crouched (placeholder until real animation).
-	body.scale.y = lerpf(1.0, CROUCH_HEIGHT / STAND_HEIGHT, _crouch_lerp)
-	var tilt := -1.35 if is_dead else (-1.0 if is_downed else 0.0)
-	body.rotation.x = lerp_angle(body.rotation.x, tilt, 1.0 - exp(-6.0 * delta))
 	_update_name_tag()
 
 	cam_yaw.rotation.y = look_yaw + combat.view_offset.x
@@ -421,10 +428,14 @@ func _place_hitboxes() -> void:
 	var crouched := stance == Stance.CROUCH
 	var popped := crouched and is_aiming  # popping up over cover exposes you
 	var body_shape := (hitboxes[0].get_child(0) as CollisionShape3D).shape as CapsuleShape3D
+	hitboxes[0].transform = Transform3D()
+	hitboxes[1].position = Vector3.ZERO
 	if is_downed:
-		body_shape.height = 0.9
-		hitboxes[0].position.y = 0.4
-		hitboxes[1].position.y = 0.55
+		# Crawling: the body lies along the ground, legs trailing behind.
+		var yaw := Basis(Vector3.UP, body.rotation.y)
+		body_shape.height = 1.2
+		hitboxes[0].transform = Transform3D(yaw * Basis(Vector3.RIGHT, PI / 2), Vector3(0, 0.3, 0) + yaw * Vector3(0, 0, 0.3))
+		hitboxes[1].position = Vector3(0, 0.58, 0) + yaw * Vector3(0, 0, -0.07)
 	elif not crouched:
 		body_shape.height = 1.4
 		hitboxes[0].position.y = 0.75
@@ -448,7 +459,7 @@ func own_rids() -> Array[RID]:
 
 
 func muzzle_position() -> Vector3:
-	return ($Body/Gun/Muzzle as Marker3D).global_position
+	return soldier.muzzle.global_position
 
 
 func _on_died(_from: Node) -> void:
@@ -626,8 +637,7 @@ const TEAM_COLORS := [Color(0.42, 0.52, 0.6), Color(0.62, 0.36, 0.24)]
 
 func set_team(t: int) -> void:
 	team = t
-	var mat := ((($Body/Mesh as MeshInstance3D).mesh as CapsuleMesh).material) as StandardMaterial3D
-	mat.albedo_color = TEAM_COLORS[t] if t >= 0 and t < TEAM_COLORS.size() else Color(0.34, 0.37, 0.3)
+	soldier.set_team(t)
 
 
 ## Teammates get a name over their head (red "DOWN" when they need a revive).
