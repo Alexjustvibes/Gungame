@@ -31,13 +31,20 @@ func _ready() -> void:
 	_impact_mat.albedo_color = Color(0.75, 0.7, 0.6, 0.8)
 
 
-func shot(muzzle: Vector3, end: Vector3, hit: Dictionary, loudness: float) -> void:
+enum Impact { NONE, WORLD, FLESH }
+
+func shot(muzzle: Vector3, end: Vector3, impact: int, loudness: float) -> void:
 	_play3d(_snd_shot, muzzle, linear_to_db(loudness), _rng.randf_range(0.93, 1.05))
 	_tracer(muzzle, end)
 	_flash(muzzle)
-	if hit.has("position"):
-		var blood: bool = hit.has("collider") and hit.collider is Hitbox
-		_impact(hit.position, Color(0.45, 0.05, 0.04, 0.9) if blood else Color(0.75, 0.7, 0.6, 0.8))
+	if impact != Impact.NONE:
+		_impact(end, Color(0.45, 0.05, 0.04, 0.9) if impact == Impact.FLESH else Color(0.75, 0.7, 0.6, 0.8))
+
+
+static func impact_of(hit: Dictionary) -> int:
+	if not hit.has("position"):
+		return Impact.NONE
+	return Impact.FLESH if hit.has("collider") and hit.collider is Hitbox else Impact.WORLD
 
 
 func play_click(at: Vector3) -> void:

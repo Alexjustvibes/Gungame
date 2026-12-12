@@ -22,6 +22,8 @@ var _progress_label: Label
 var _vignette: ColorRect
 var _center_text: Label
 var _hitmarker: HitMarker
+var _status: Label
+var _extra_hint := ""
 
 
 func _ready() -> void:
@@ -72,10 +74,30 @@ void fragment() {
 	_progress_label = _label(14, Color(0.9, 0.88, 0.8))
 	_progress_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
+	_status = _label(15, Color(0.85, 0.85, 0.8, 0.85))
+	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+
 	Controls.device_changed.connect(func(_p): _refresh_hint())
 	_refresh_hint()
 	if player:
+		set_player(player)
+
+
+func set_player(p: Player) -> void:
+	if player and player != p and player.combat.hit_confirmed.is_connected(_on_hit):
+		player.combat.hit_confirmed.disconnect(_on_hit)
+	player = p
+	if not player.combat.hit_confirmed.is_connected(_on_hit):
 		player.combat.hit_confirmed.connect(_on_hit)
+
+
+func set_extra_hint(text: String) -> void:
+	_extra_hint = text
+	_refresh_hint()
+
+
+func set_status(text: String) -> void:
+	_status.text = text
 
 
 func _label(font_size: int, color: Color) -> Label:
@@ -99,9 +121,10 @@ func _refresh_hint() -> void:
 	var lines := []
 	for a in [["aim", "Aim"], ["fire", "Fire"], ["reload", "Reload"], ["switch_weapon", "Switch weapon"],
 			["heal", "Heal"], ["sprint", "Sprint (hold)"], ["crouch", "Crouch"],
-			["swap_shoulder", "Swap shoulder"], ["pause", "Free mouse"]]:
+			["swap_shoulder", "Swap shoulder"], ["pause", "Menu"]]:
 		lines.append("%s  %s" % [Controls.prompt(a[0]), a[1]])
-	lines.append("K  Hurt yourself 25 (test)")
+	if _extra_hint != "":
+		lines.append(_extra_hint)
 	_hint.text = "\n".join(lines)
 
 
@@ -111,9 +134,11 @@ func _on_hit(is_head: bool, killed: bool) -> void:
 
 
 func _process(_delta: float) -> void:
+	var vp := get_viewport().get_visible_rect().size
+	_status.size = Vector2(500, 120)
+	_status.position = Vector2(vp.x - 524, 20)
 	if player == null:
 		return
-	var vp := get_viewport().get_visible_rect().size
 	var c := player.combat
 	var h := player.health
 

@@ -56,6 +56,16 @@ var is_dead := false
 var health: Health
 var combat: PlayerCombat
 var hitboxes: Array[Hitbox] = []
+## Pause menu open: this player ignores the controls (but still falls, stops, etc.).
+var input_blocked := false
+var display_name := "Player"
+
+# Network state. The owner writes these every tick; the MultiplayerSynchronizer
+# in player.tscn sends them to everyone else, whose copies just follow along.
+var net_pos := Vector3.ZERO
+var net_vel := Vector3.ZERO
+var net_body_yaw := 0.0
+var net_stance := 0
 
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var _bob_time := 0.0
@@ -84,6 +94,12 @@ func _ready() -> void:
 	health.name = "Health"
 	add_child(health)
 	health.died.connect(_on_died)
+	health.revived.connect(_on_revived)
+	# The host owns everyone's health and tells the other computers about changes.
+	health.damaged.connect(func(_a, _h, _f): _broadcast_health())
+	health.healed.connect(func(_a): _broadcast_health())
+	health.died.connect(func(_f): _broadcast_health())
+	health.revived.connect(_broadcast_health)
 	combat = PlayerCombat.new()
 	combat.name = "Combat"
 	add_child(combat)
@@ -93,10 +109,19 @@ func _ready() -> void:
 	look_yaw = rotation.y
 	rotation.y = 0.0
 	body.rotation.y = look_yaw
+	net_pos = global_position
+	net_body_yaw = look_yaw
 	_cam_height = cam_height_stand
 	camera.current = is_local
 	if is_local:
+		add_to_group("local_player")
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## True for copies of other people's players: they follow network updates
+## instead of simulating.
+func is_puppet() -> bool:
+	return not is_multiplayer_authority()
 
 
 # --- input ---------------------------------------------------------------------
@@ -106,14 +131,9 @@ var _mouse_look := Vector2.ZERO
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_local:
 		return
-	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED \
+			and not input_blocked:
 		_mouse_look += event.relative * Controls.mouse_sensitivity
-	elif event.is_action_pressed("pause"):
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	elif event is InputEventMouseButton and event.pressed \
-			and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-		get_viewport().set_input_as_handled()
 
 
 func _gather_local_input(delta: float) -> void:
@@ -143,9 +163,12 @@ func _gather_local_input(delta: float) -> void:
 # --- simulation ----------------------------------------------------------------
 
 func _physics_process(delta: float) -> void:
+	if is_puppet():
+		_puppet_update(delta)
+		return
 	if is_local:
 		_gather_local_input(delta)
-	if is_dead:
+	if is_dead or input_blocked:
 		input = PlayerInput.new()
 	_update_look()
 	_update_stance()
@@ -155,6 +178,23 @@ func _physics_process(delta: float) -> void:
 	combat.tick(delta)
 	_update_movement(delta)
 	_update_facing(delta)
+	_place_hitboxes()
+	net_pos = global_position
+	net_vel = velocity
+	net_body_yaw = body.rotation.y
+	net_stance = stance
+
+
+func _puppet_update(delta: float) -> void:
+	# Glide toward the latest network position (snap if it's far off, e.g. respawn).
+	if global_position.distance_to(net_pos) > 3.0:
+		global_position = net_pos
+	else:
+		global_position = global_position.lerp(net_pos + net_vel * 0.03, 1.0 - exp(-20.0 * delta))
+	velocity = net_vel
+	if net_stance != stance:
+		_set_stance(net_stance)
+	body.rotation.y = lerp_angle(body.rotation.y, net_body_yaw, 1.0 - exp(-20.0 * delta))
 	_place_hitboxes()
 
 
@@ -363,5 +403,75 @@ func revive_full() -> void:
 	health.reset()
 	combat.refill()
 	is_dead = false
+	if stance == Stance.CROUCH:
+		_set_stance(Stance.STAND)
+
+
+func _on_revived() -> void:
+	is_dead = false
+
+
+# --- network messages ------------------------------------------------------------
+# "any_peer" lets the host call these on a player it doesn't own; each one
+# checks who actually sent it.
+
+func _broadcast_health() -> void:
+	if multiplayer.is_server() and Net.is_online():
+		rpc("_rpc_health_state", health.hp, health.dead)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_health_state(hp: float, dead: bool) -> void:
+	if multiplayer.get_remote_sender_id() != 1:
+		return
+	health.apply_state(hp, dead)
+
+
+## Client -> host: "I fired from here in this direction."
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_request_shot(origin: Vector3, dir: Vector3, weapon_index: int) -> void:
+	if not multiplayer.is_server() or multiplayer.get_remote_sender_id() != get_multiplayer_authority():
+		return
+	if is_dead or origin.distance_to(global_position) > 3.0 or not dir.is_normalized():
+		return  # ignore impossible shots
+	combat.server_resolve_shot(origin, dir, weapon_index)
+
+
+## Host -> shooter: "you hit someone."
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_hit_confirm(is_head: bool, killed: bool) -> void:
+	if multiplayer.get_remote_sender_id() == 1:
+		combat.hit_confirmed.emit(is_head, killed)
+
+
+## Host -> everyone else: draw this player's shot.
+@rpc("any_peer", "call_remote", "unreliable")
+func _rpc_shot_fx(end: Vector3, impact: int, weapon_index: int) -> void:
+	if multiplayer.get_remote_sender_id() != 1:
+		return
+	var w := combat.weapons[clampi(weapon_index, 0, combat.weapons.size() - 1)]
+	Fx.shot(muzzle_position(), end, impact, w.loudness)
+
+
+## Client -> host: "I finished using a health kit."
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_request_heal(amount: float) -> void:
+	if not multiplayer.is_server() or multiplayer.get_remote_sender_id() != get_multiplayer_authority():
+		return
+	health.heal(minf(amount, combat.heal_amount))
+
+
+## Host -> owner: put your player back at this spawn point.
+@rpc("any_peer", "call_local", "reliable")
+func respawn_at(pos: Vector3, yaw: float) -> void:
+	if multiplayer.get_remote_sender_id() not in [0, 1]:
+		return
+	global_position = pos
+	velocity = Vector3.ZERO
+	net_pos = pos
+	look_yaw = yaw
+	look_pitch = 0.0
+	body.rotation.y = yaw
+	combat.refill()
 	if stance == Stance.CROUCH:
 		_set_stance(Stance.STAND)

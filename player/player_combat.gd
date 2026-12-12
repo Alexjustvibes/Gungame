@@ -148,7 +148,10 @@ func _update_action(delta: float, input: PlayerInput) -> void:
 			current = _swap_target
 		Action.HEAL:
 			kits -= 1
-			health.heal(heal_amount)
+			if multiplayer.is_server():
+				health.heal(heal_amount)
+			else:
+				player.rpc_id(1, "_rpc_request_heal", heal_amount)
 	action = Action.NONE
 	ammo_changed.emit()
 
@@ -195,22 +198,15 @@ func _try_fire() -> void:
 	var origin := shot_origin()
 	var to_target := aim_point - origin
 	var shot_dir := to_target.normalized() if to_target.length() > 0.5 else dir
-	var hit := _ray(origin, shot_dir, 300.0)
-	var end: Vector3 = hit.get("position", origin + shot_dir * 300.0)
-
-	var killed := false
-	var is_head := false
-	var dealt := 0.0
-	if hit.has("collider") and hit.collider is Hitbox:
-		var hb: Hitbox = hit.collider
-		is_head = hb.is_head()
-		dealt = w.damage_at(origin.distance_to(end)) * (w.head_multiplier if is_head else 1.0)
-		var was_dead := hb.health.dead
-		hb.health.take_damage(dealt, is_head, player)
-		killed = hb.health.dead and not was_dead
-		hit_confirmed.emit(is_head, killed)
-
-	last_shot = {"origin": origin, "end": end, "hit": hit, "damage": dealt, "head": is_head}
+	# 3) The host decides what got hit. On the host (or offline) that happens
+	#    right here; a client shows its own shot instantly and asks the host.
+	if multiplayer.is_server():
+		server_resolve_shot(origin, shot_dir, current)
+	else:
+		var hit := _ray(origin, shot_dir, 300.0)
+		var end: Vector3 = hit.get("position", origin + shot_dir * 300.0)
+		Fx.shot(player.muzzle_position(), end, Fx.impact_of(hit), w.loudness)
+		player.rpc_id(1, "_rpc_request_shot", origin, shot_dir, current)
 
 	# Recoil: a share is permanent (you pull it down), the rest recovers by itself.
 	var kick := Vector2(
@@ -224,9 +220,43 @@ func _try_fire() -> void:
 	_recoil += Vector2(-kick.x, kick.y) * (1.0 - w.recoil_kept)
 	_sway_amp += 0.5 * w.sway_scale  # shots unsettle your aim
 
-	Fx.shot(player.muzzle_position(), end, hit, w.loudness)
 	fired.emit(w)
 	ammo_changed.emit()
+
+
+## Host only: trace a shot, apply damage, tell the shooter if they hit, and
+## show the shot to everyone else.
+func server_resolve_shot(origin: Vector3, shot_dir: Vector3, weapon_index: int) -> void:
+	var w := weapons[clampi(weapon_index, 0, weapons.size() - 1)]
+	var hit := _ray(origin, shot_dir, 300.0)
+	var end: Vector3 = hit.get("position", origin + shot_dir * 300.0)
+	var killed := false
+	var is_head := false
+	var dealt := 0.0
+	var landed := false
+	if hit.has("collider") and hit.collider is Hitbox:
+		var hb: Hitbox = hit.collider
+		if not hb.health.dead:
+			landed = true
+			is_head = hb.is_head()
+			dealt = w.damage_at(origin.distance_to(end)) * (w.head_multiplier if is_head else 1.0)
+			hb.health.take_damage(dealt, is_head, player)
+			killed = hb.health.dead
+	last_shot = {"origin": origin, "end": end, "hit": hit, "damage": dealt, "head": is_head}
+
+	var shooter := player.get_multiplayer_authority()
+	var impact := Fx.impact_of(hit)
+	Fx.shot(player.muzzle_position(), end, impact, w.loudness)  # the host's own screen
+	if landed:
+		if shooter == multiplayer.get_unique_id():
+			hit_confirmed.emit(is_head, killed)
+		else:
+			player.rpc_id(shooter, "_rpc_hit_confirm", is_head, killed)
+	# Other clients see it now (a client shooter already drew its own shot).
+	if Net.is_online():
+		for peer in multiplayer.get_peers():
+			if peer != shooter:
+				player.rpc_id(peer, "_rpc_shot_fx", end, impact, weapon_index)
 
 
 func spread_degrees() -> float:

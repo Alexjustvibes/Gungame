@@ -64,3 +64,24 @@
 **Automated checks: 28/28 gunplay + 12/12 movement pass.** They cover shots-to-kill, headshots, falloff, semi-auto, fire-rate cap, mag/reserve, reload timing, sprint cancelling reloads, no sprint-shooting, switch timing, heal timing/cancel/slow/no-shoot, no regen, walls blocking, crouch-aim popping over cover, recoil climb, sway grow/settle, and hip vs aimed spread.
 
 **Next:** 🧑 feel check with mouse and controller, then LAN multiplayer.
+
+**Feel check:** ✅ "Feels good." On to multiplayer.
+
+---
+
+## Entry #3: LAN Multiplayer 🤖
+**2026-12-12**
+
+**How it works:**
+- **The host runs the match.** It's the server and a player at the same time. It decides every hit and owns everyone's health, so a client can't fake damage. Clients send "I fired from here, this way", and the host traces the bullet and applies the damage.
+- **You move your own character.** Each computer simulates its own player and sends position, aim, stance, sprint and aim-state to the others about 60×/s. Copies of other players glide smoothly toward the latest update. On a home network this feels instant, with no waiting for the host.
+- **Your own shots show instantly** on your screen. The host's hitmarker comes back a moment later.
+- **Discovery:** while hosting, the game announces itself on the LAN once a second, and the main menu lists games automatically ("Join HOST (192.168.1.x) 1/4"). Join-by-IP is the fallback, and the menu shows this computer's IP.
+- **Safety checks:** a version mismatch gets a clear message, full games refuse new players, and impossible shots (fired from far away from where the host thinks you are) are ignored.
+- **Respawn:** 3 s after going down, at your own spawn point, with full ammo. (Teams, rounds and the downed/revive state come in the next step.)
+
+**New screens:** a **main menu** (name, Host, Practice range, the list of found games, Join IP, Quit) and a **pause menu** (Esc/Options: Resume, Leave game). Both work with a controller.
+
+**The network test (`tests/net_test.gd`)** runs two copies of the game on this PC, on loopback only. The client has to *find* the host by discovery, then walk, crouch, shoot, get shot, die and respawn. **20/20 pass.** It also caught a timing bug in the test itself (the client left before the host finished checking). Gunplay 28/28 and movement 12/12 still pass.
+
+**Heads-up for the real LAN test:** Windows has this Wi‑Fi set to **Public**, which blocks incoming LAN connections. Before her Mac can join a game hosted on this PC, set the Wi‑Fi to **Private**, and allow Godot/Gungame through the firewall when Windows asks.

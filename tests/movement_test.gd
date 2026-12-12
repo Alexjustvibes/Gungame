@@ -4,7 +4,6 @@ extends Node3D
 ## Drives a Player through scripted inputs (the same way bots/network will)
 ## and prints PASS/FAIL for each feel rule.
 
-const RANGE := preload("res://levels/test_range.gd")
 const PLAYER_SCENE := preload("res://player/player.tscn")
 
 var player: Player
@@ -12,13 +11,7 @@ var failures := 0
 
 
 func _ready() -> void:
-	var level := Node3D.new()
-	level.set_script(RANGE)
-	# Build only the geometry, not the level's own player/HUD.
-	add_child(level)
-	for c in level.get_children():
-		if c is Player or c is CanvasLayer:
-			c.queue_free()
+	add_child(RangeMap.new())
 	await get_tree().process_frame
 	await _run()
 	print("\nRESULT: %s (%d failure(s))" % ["ALL PASS" if failures == 0 else "FAIL", failures])

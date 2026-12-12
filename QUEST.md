@@ -22,8 +22,8 @@ Me (Windows, keyboard/mouse) and my friend (Mac, PS5 controller) download the ga
 - [x] 2. **Project skeleton** (🤖). Keyboard/mouse + PS5 controls, folders, quest files.
 - [x] 3. **GitHub repo** (🤖). Public repo, pushed after every step.
 - [x] 4. **Third-person controller** ✅ Built, 12/12 checks pass, and the feel check passed ("feels good").
-- [ ] 5. **Gritty gunplay core** (🤖 built + 28 automated checks pass · 🧑 **feel check needed**)
-- [ ] 6. **LAN multiplayer with auto-discovery** (🤖)
+- [x] 5. **Gritty gunplay core** ✅ Built, 28/28 checks pass, and the feel check passed ("feels good").
+- [x] 6. **LAN multiplayer with auto-discovery** ✅ Built. A 2-copy network test passes 20/20 (discovery, join, synced movement, host-checked hits both ways, death + respawn). 🧑 Optional: try two windows on this PC.
 - [ ] 7. **2v2 match rules:** elimination rounds, downed/revive/finish, scoring (🤖)
 - [ ] 8. **Bots** that fill empty slots, use cover, flank, revive (🤖)
 - [ ] 9. **Greybox map** with cover, flanks and bot navigation (🤖)
