@@ -5,10 +5,15 @@ Two players on the same network plus bots, with Windows and macOS supported and 
 
 > Work in progress. Right now: LAN 2v2 matches with bots filling empty seats (or solo vs bots), elimination rounds, downed/revive/finish, on the greybox map **Cinder Yard**, plus an offline practice range. Builds for Windows and Mac come next.
 
-## Play (once builds are posted)
-Download the build for your system from the **Releases** page.
-- **Mac:** unzip, then **right-click the app → Open → Open** the first time (the app isn't signed). Click **Allow** when macOS asks about incoming network connections.
-- **PS5 controller:** pair it over Bluetooth or plug in USB before launching.
+## Play
+Download the latest build from the **[Releases page](https://github.com/Alexjustvibes/Gungame/releases/latest)**: `…-windows.zip` or `…-mac.zip` (Mac: Apple Silicon and Intel, macOS 11+).
+- **Mac first launch:** the app isn't from the App Store. Open it once, click **Done**, then go to **System Settings → Privacy & Security → Open Anyway**. Click **Allow** when it asks to find devices on your local network.
+- **Windows first launch:** **More info → Run anyway**, then allow it through the firewall on **Private** networks.
+- **PS5 controller:** pair it over Bluetooth (hold PS + Create) or plug in USB before launching.
+
+Full first-launch help is in each release's notes ([RELEASE_NOTES.md](RELEASE_NOTES.md)).
+
+**Making a release (maintainer):** bump `config/version` in `project.godot`, update `RELEASE_NOTES.md`, commit, then `git tag v0.5.0 && git push origin v0.5.0`. GitHub Actions runs the tests, builds Windows + Mac, and posts the release.
 
 ## Playing on your home network
 1. One person clicks **Host LAN game**.

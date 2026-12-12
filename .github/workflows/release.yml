@@ -1,0 +1,100 @@
+# Builds Windows + Mac versions and posts them on the Releases page.
+# Runs when a version tag is pushed, e.g.:  git tag v0.5.0 && git push origin v0.5.0
+# (Also runnable by hand from the Actions tab; that only builds, it doesn't publish.)
+name: Build and release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: "4.7.2"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Godot + export templates
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-stable
+
+      - name: Download Godot + export templates (official godotengine release)
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          set -e
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          mkdir -p ~/godot
+          cd ~/godot
+          wget -q "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q "Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          rm "Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" godot
+          wget -q "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q "Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          mkdir -p ~/.local/share/godot/export_templates
+          mv templates ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          rm "Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+
+      - name: Version tag matches project version
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          want="${GITHUB_REF_NAME#v}"
+          have=$(grep -oP 'config/version="\K[^"]+' project.godot)
+          echo "tag $want, project $have"
+          test "$want" = "$have"
+
+      - name: Import project
+        run: ~/godot/godot --headless --path . --import || true
+
+      - name: Run tests (movement, gunplay, match rules, map, bots)
+        run: |
+          G=~/godot/godot
+          failed=0
+          for t in movement_test gunplay_test match_test map_test bot_test; do
+            echo "== $t"
+            timeout 600 $G --headless --path . res://tests/$t.tscn --fixed-fps 60 > /tmp/$t.log 2>&1
+            grep -E "PASS|FAIL|RESULT" /tmp/$t.log
+            grep -q "RESULT: ALL PASS" /tmp/$t.log || { echo "::error::$t failed"; failed=1; }
+          done
+          exit $failed
+
+      - name: Export Windows + Mac
+        run: |
+          set -e
+          mkdir -p builds/windows builds/mac
+          ~/godot/godot --headless --path . --export-release "Windows" builds/windows/Gungame.exe
+          ~/godot/godot --headless --path . --export-release "macOS" builds/mac/Gungame-mac.zip
+          ls -la builds/windows builds/mac
+          test -s builds/windows/Gungame.exe
+          test -s builds/mac/Gungame-mac.zip
+          v=$(grep -oP 'config/version="\K[^"]+' project.godot)
+          (cd builds/windows && zip -q "../Gungame-v$v-windows.zip" Gungame.exe)
+          mv builds/mac/Gungame-mac.zip "builds/Gungame-v$v-mac.zip"
+          ls -la builds
+
+      - name: Keep the builds (Actions tab)
+        uses: actions/upload-artifact@v4
+        with:
+          name: gungame-builds
+          path: builds/*.zip
+
+      - name: Publish the release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" builds/*.zip \
+            --title "Gungame $GITHUB_REF_NAME" \
+            --notes-file RELEASE_NOTES.md
