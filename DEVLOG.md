@@ -209,3 +209,29 @@
 **All tests:** map 11, bots 17, full bot matches on Cinder Yard (easy / normal / hard), bots over LAN 12 + solo 3, network 26, match 27, gunplay 28, movement 12.
 
 **Next:** Windows + Mac builds on GitHub Releases, and the real LAN test with her PS5 controller.
+
+---
+
+## Entry #7: Builds on GitHub Releases 🤖
+**2026-12-12**
+
+**First public build: [v0.5.0](https://github.com/Alexjustvibes/Gungame/releases/tag/v0.5.0)**
+- **Windows:** `Gungame-v0.5.0-windows.zip`, a single `Gungame.exe` (38 MB zipped).
+- **Mac:** `Gungame-v0.5.0-mac.zip`, a **universal** app that runs natively on Apple Silicon and Intel (macOS 11+ / 10.15+). It's ad-hoc signed and includes the "find devices on your local network" text macOS needs for LAN discovery.
+
+**How builds happen now:** a version tag (`git tag v0.6.0 && git push origin v0.6.0`) triggers GitHub Actions:
+1. Download the official Godot 4.7.2 and export templates (cached after the first run).
+2. Check the tag matches the version in `project.godot`.
+3. Run the headless test suites (movement, gunplay, match rules, map, bots: 95 checks).
+4. Export Windows and Mac.
+5. Publish the release with `RELEASE_NOTES.md` as the description.
+
+It takes about 1.5 minutes and costs nothing (free for public repos). No 1.3 GB download on my PC.
+
+**Checked after publishing:** both zips downloaded from the release; the Mac app is a 2-architecture universal binary with a signature, the right bundle id, version and local-network text; the Windows exe starts and exits cleanly.
+
+**Hiccup:** GitHub refused the first push because my login lacked the `workflow` permission. Fixed with `gh auth refresh -s workflow`.
+
+**Added:** app icon (rust crosshair), `RELEASE_NOTES.md` (download + first-launch help for Mac Gatekeeper, Windows SmartScreen and firewall, PS5 pairing), `docs/LAN_TEST.md` (the checklist for the real test).
+
+**Next (🧑):** the real LAN test: me on Windows, her on the Mac with the PS5 controller.

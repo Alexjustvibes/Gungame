@@ -27,7 +27,7 @@ Me (Windows, keyboard/mouse) and my friend (Mac, PS5 controller) download the ga
 - [x] 7. **2v2 match rules** ✅ Built. Teams, lobby, rounds (first to 4), downed/revive/finish, bleed-out, no friendly fire, spectating, kill feed. Match test 27/27, network test 26/26, and 2 real bugs fixed along the way.
 - [x] 8. **Bots** ✅ Built. They fill empty seats (you two vs 2 bots), have easy/normal/hard skill, a "Play vs bots" solo mode, can see and hear, aim like a human, use cover, flank, revive and finish, and manage scarce ammo. 17 behaviour checks, full bot-vs-bot matches at all 3 skills, and a LAN test with bots.
 - [x] 9. **Greybox map: Cinder Yard** ✅ Built. A mirror-symmetric freight yard at dusk with a warehouse, office, boxcars and loading dock. Spawn pockets can't be seen from across the map, there are three routes, and cover is always within 6 m. Map checks 11/11, and bots play balanced matches on it.
-- [ ] 10. **Windows + Mac builds on GitHub Releases, LAN test with her PS5 pad** (🧑 + 🤖)
+- [ ] 10. **Builds + LAN test.** Builds ✅: [v0.5.0 on Releases](https://github.com/Alexjustvibes/Gungame/releases/tag/v0.5.0) (Windows exe + universal Mac app), built automatically by GitHub Actions on a version tag, with 95 test checks run first. **LAN test with her PS5 controller: 🧑 to do** using [docs/LAN_TEST.md](docs/LAN_TEST.md).
 - [ ] 11. **Our own touches** (🧑 decides, 🤖 builds)
 
 ## Boss Fight (Biggest Risk)
