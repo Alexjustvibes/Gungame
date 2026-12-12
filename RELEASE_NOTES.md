@@ -1,8 +1,10 @@
 **Gungame**: a gritty, slow, scarce-ammo 2v2 third-person shooter for your home network. You and a friend vs bots, or solo vs bots.
 
-## What's new in 0.5.1
-- **Play vs bots (solo)** starts the match by itself: no lobby, no button to find.
-- The lobby now says it: **bots wait there until the host starts the match** (hold Enter / D-pad →).
+## What's new in 0.5.2
+- **Real soldiers instead of capsules:** helmet, vest, backpack, a proper rifle and pistol, and team colours on the sleeves and armband (ASH slate blue, RUST rust brown).
+- **Animated:** walking and running follow your movement, aiming raises the gun to your shoulder, plus crouching, reloading, healing, crawling when downed, and falling when dead. Your friend sees the same on her screen.
+- **Play vs bots (solo)** starts the match by itself.
+- The lobby says it: **bots wait there until the host starts the match** (hold Enter / D-pad →).
 
 ## Download
 - **Windows:** `Gungame-…-windows.zip`. Unzip it and run `Gungame.exe`.
