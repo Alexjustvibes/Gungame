@@ -92,8 +92,10 @@ func busy_fraction() -> float:
 
 ## Called by Player every physics tick, after look and before movement.
 func tick(delta: float) -> void:
-	if health.dead:
+	if health.dead or player.is_downed:
 		action = Action.NONE
+		_fire_was_down = player.input.fire
+		_update_sway(delta)
 		return
 	var input := player.input
 	_cooldown = maxf(_cooldown - delta, 0.0)
@@ -116,7 +118,9 @@ func tick(delta: float) -> void:
 func _update_action(delta: float, input: PlayerInput) -> void:
 	# Start new actions.
 	if action == Action.NONE:
-		if input.heal and kits > 0 and health.hp < health.max_hp and not player.is_sprinting:
+		if player.interact_progress > 0.0:
+			pass  # hands busy reviving / finishing
+		elif input.heal and kits > 0 and health.hp < health.max_hp and not player.is_sprinting:
 			_start(Action.HEAL, heal_time)
 		elif input.swap_weapon_pressed and weapons.size() > 1:
 			_swap_target = (current + 1) % weapons.size()
@@ -172,7 +176,8 @@ func _action_total() -> float:
 
 
 func can_fire() -> bool:
-	return action == Action.NONE and _cooldown <= 0.0 and not player.is_sprinting and not health.dead
+	return action == Action.NONE and _cooldown <= 0.0 and not player.is_sprinting and health.is_up() \
+		and player.interact_progress <= 0.0
 
 
 func _try_fire() -> void:
@@ -236,12 +241,17 @@ func server_resolve_shot(origin: Vector3, shot_dir: Vector3, weapon_index: int) 
 	var landed := false
 	if hit.has("collider") and hit.collider is Hitbox:
 		var hb: Hitbox = hit.collider
-		if not hb.health.dead:
+		var victim := hb.entity as Player
+		var friendly := victim != null and player.team >= 0 and victim.team == player.team
+		if not hb.health.dead and not friendly:  # no friendly fire
 			landed = true
 			is_head = hb.is_head()
 			dealt = w.damage_at(origin.distance_to(end)) * (w.head_multiplier if is_head else 1.0)
+			var was_downed := hb.health.downed
 			hb.health.take_damage(dealt, is_head, player)
-			killed = hb.health.dead
+			killed = hb.health.dead or (hb.health.downed and not was_downed)
+			if victim:
+				_report_hit(victim, was_downed)
 	last_shot = {"origin": origin, "end": end, "hit": hit, "damage": dealt, "head": is_head}
 
 	var shooter := player.get_multiplayer_authority()
@@ -345,6 +355,18 @@ func _ray(from: Vector3, dir: Vector3, length: float) -> Dictionary:
 	q.collide_with_areas = true
 	q.exclude = player.own_rids()
 	return player.get_world_3d().direct_space_state.intersect_ray(q)
+
+
+func _report_hit(victim: Player, was_downed: bool) -> void:
+	var m := player.get_tree().get_first_node_in_group("match")
+	if m == null:
+		return
+	if victim.health.dead and was_downed:
+		m.call("announce_event", "%s finished %s" % [player.display_name, victim.display_name])
+	elif victim.health.dead:
+		m.call("announce_event", "%s killed %s" % [player.display_name, victim.display_name])
+	elif victim.health.downed and not was_downed:
+		m.call("announce_event", "%s downed %s" % [player.display_name, victim.display_name])
 
 
 func add_ammo(amount: int) -> void:

@@ -25,6 +25,18 @@ var _hitmarker: HitMarker
 var _status: Label
 var _extra_hint := ""
 
+# Match UI (only when a Match is attached).
+var match_node: Match
+var _score: Label
+var _roster: Label
+var _feed: Label
+var _feed_lines: Array = []   # [text, time_left]
+var _announce: Label
+var _announce_t := 0.0
+var _lobby: Label
+var _prompt: Label
+var _start_progress := 0.0
+
 
 func _ready() -> void:
 	_vignette = ColorRect.new()
@@ -76,6 +88,18 @@ void fragment() {
 
 	_status = _label(15, Color(0.85, 0.85, 0.8, 0.85))
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_score = _label(30, Color(0.92, 0.9, 0.85))
+	_score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_roster = _label(16, Color(0.85, 0.85, 0.8))
+	_roster.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_feed = _label(16, Color(0.9, 0.88, 0.82, 0.9))
+	_feed.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_announce = _label(46, Color(0.93, 0.9, 0.8))
+	_announce.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lobby = _label(20, Color(0.9, 0.88, 0.8))
+	_lobby.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_prompt = _label(20, Color(0.95, 0.93, 0.85))
+	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 	Controls.device_changed.connect(func(_p): _refresh_hint())
 	_refresh_hint()
@@ -100,6 +124,18 @@ func set_status(text: String) -> void:
 	_status.text = text
 
 
+func set_match(m: Match) -> void:
+	match_node = m
+	m.event.connect(func(t: String): _feed_lines.append([t, 6.0]))
+	m.announcement.connect(func(t: String, secs: float):
+		_announce.text = t
+		_announce_t = secs)
+
+
+func set_start_progress(f: float) -> void:
+	_start_progress = f
+
+
 func _label(font_size: int, color: Color) -> Label:
 	var l := Label.new()
 	l.add_theme_font_size_override("font_size", font_size)
@@ -120,7 +156,7 @@ func _rect(color: Color) -> ColorRect:
 func _refresh_hint() -> void:
 	var lines := []
 	for a in [["aim", "Aim"], ["fire", "Fire"], ["reload", "Reload"], ["switch_weapon", "Switch weapon"],
-			["heal", "Heal"], ["sprint", "Sprint (hold)"], ["crouch", "Crouch"],
+			["heal", "Heal"], ["interact", "Revive / finish (hold)"], ["sprint", "Sprint (hold)"], ["crouch", "Crouch"],
 			["swap_shoulder", "Swap shoulder"], ["pause", "Menu"]]:
 		lines.append("%s  %s" % [Controls.prompt(a[0]), a[1]])
 	if _extra_hint != "":
@@ -137,6 +173,7 @@ func _process(_delta: float) -> void:
 	var vp := get_viewport().get_visible_rect().size
 	_status.size = Vector2(500, 120)
 	_status.position = Vector2(vp.x - 524, 20)
+	_update_match_ui(_delta, vp)
 	if player == null:
 		return
 	var c := player.combat
@@ -180,11 +217,17 @@ func _process(_delta: float) -> void:
 		_progress_label.size = Vector2(w, 20)
 		_progress_label.position = _progress_bg.position + Vector2(0, 10)
 
-	_center_text.visible = player.is_dead
-	_center_text.text = "YOU'RE DOWN"
+	_center_text.visible = player.is_dead or player.is_downed
+	if player.is_downed:
+		_center_text.text = "YOU'RE DOWN  ·  crawl to cover, a teammate can revive you  ·  %ds" % int(ceil(h.hp / Health.BLEED_PER_SEC))
+	elif match_node and match_node.phase != Match.Phase.LOBBY:
+		_center_text.text = "YOU'RE OUT  ·  watching a teammate until next round"
+	else:
+		_center_text.text = "YOU'RE DOWN"
 	_center_text.size = Vector2(vp.x, 40)
 	_center_text.position = Vector2(0, vp.y * 0.38)
 
+	_update_prompt(vp)
 	var speed := Vector3(player.velocity.x, 0, player.velocity.z).length()
 	var state := "SPRINT" if player.is_sprinting else ("CROUCH" if player.stance == Player.Stance.CROUCH else "STAND")
 	if player.is_aiming:
@@ -192,6 +235,104 @@ func _process(_delta: float) -> void:
 	_debug.text = "%s   %.1f m/s   HP %d   sway %.2f°   %s" % [state, speed, h.hp, c.sway_degrees(),
 		"PS5 pad" if Controls.using_gamepad else "KB/M"]
 	_debug.position = Vector2(24, vp.y - 44)
+
+
+func _update_match_ui(delta: float, vp: Vector2) -> void:
+	var on := match_node != null
+	for l in [_score, _roster, _feed, _announce, _lobby]:
+		l.visible = on
+	if not on:
+		return
+	var m := match_node
+	var names := Match.TEAM_NAMES
+	var mins := int(m.time_left) / 60
+	var secs := int(m.time_left) % 60
+	match m.phase:
+		Match.Phase.LOBBY:
+			_score.text = "LOBBY  ·  WARM-UP"
+		Match.Phase.COUNTDOWN:
+			_score.text = "%s  %d  —  %d  %s     ROUND %d" % [names[0], m.score[0], m.score[1], names[1], m.round_num]
+		_:
+			_score.text = "%s  %d  —  %d  %s     %d:%02d" % [names[0], m.score[0], m.score[1], names[1], mins, secs]
+	_score.size = Vector2(vp.x, 40)
+	_score.position = Vector2(0, 14)
+
+	# Roster: ● up   ▼ down   ✕ out   (you) marks you.
+	var parts := []
+	for t in 2:
+		var bits := []
+		for p in m.team_players(t):
+			var mark := "✕" if p.is_dead else ("▼" if p.is_downed else "●")
+			bits.append("%s %s%s" % [mark, p.display_name, "*" if p == player else ""])
+		parts.append("%s: %s" % [names[t], "  ".join(bits) if bits.size() > 0 else "(empty)"])
+	_roster.text = "      ".join(parts)
+	_roster.size = Vector2(vp.x, 24)
+	_roster.position = Vector2(0, 54)
+
+	# Kill feed.
+	for e in _feed_lines:
+		e[1] -= delta
+	_feed_lines = _feed_lines.filter(func(e): return e[1] > 0.0)
+	while _feed_lines.size() > 5:
+		_feed_lines.pop_front()
+	_feed.text = "\n".join(_feed_lines.map(func(e): return e[0]))
+	_feed.size = Vector2(500, 140)
+	_feed.position = Vector2(vp.x - 524, 80)
+
+	# Big centre announcements.
+	_announce_t -= delta
+	var countdown := m.phase == Match.Phase.COUNTDOWN
+	_announce.visible = _announce_t > 0.0
+	if countdown and _announce_t > 0.0 and _announce_t < 3.5:
+		_announce.text = "ROUND %d   ·   %d" % [m.round_num, int(ceil(_announce_t))]
+	_announce.size = Vector2(vp.x, 60)
+	_announce.position = Vector2(0, vp.y * 0.26)
+
+	# Lobby instructions.
+	_lobby.visible = m.phase == Match.Phase.LOBBY
+	if _lobby.visible:
+		var lines := ["%s  switch team" % Controls.prompt("switch_team")]
+		if multiplayer.is_server():
+			if m.can_start():
+				var bar := ""
+				if _start_progress > 0.0:
+					bar = "   " + "█".repeat(int(_start_progress * 10)) + "░".repeat(10 - int(_start_progress * 10))
+				lines.append("%s  start the match%s" % [Controls.prompt("start_match"), bar])
+			else:
+				lines.append("Need at least one player on each team to start")
+		else:
+			lines.append("Waiting for the host to start")
+		_lobby.text = "\n".join(lines)
+		_lobby.size = Vector2(vp.x, 60)
+		_lobby.position = Vector2(0, vp.y * 0.72)
+
+
+func _update_prompt(vp: Vector2) -> void:
+	var p := player
+	var text := ""
+	var frac := 0.0
+	if p.interact_target and p.interact_progress > 0.0:
+		text = "%s %s" % ["Reviving" if p.interact_kind == "revive" else "Finishing", p.interact_target.display_name]
+		frac = p.interact_progress / p.interact_duration()
+	elif p.health.is_up():
+		for n in get_tree().get_nodes_in_group("players"):
+			var o := n as Player
+			if o != p and o.health.downed and o.global_position.distance_to(p.global_position) < Player.INTERACT_RANGE:
+				var mate := p.team >= 0 and o.team == p.team
+				text = "Hold %s to %s %s" % [Controls.prompt("interact"), "revive" if mate else "finish", o.display_name]
+				break
+	_prompt.visible = text != ""
+	_prompt.text = text
+	_prompt.size = Vector2(vp.x, 30)
+	_prompt.position = Vector2(0, vp.y * 0.5 + 90)
+	if frac > 0.0:
+		_progress_bg.visible = true
+		_progress_fill.visible = true
+		var w := 160.0
+		_progress_bg.size = Vector2(w, 5)
+		_progress_bg.position = Vector2(vp.x * 0.5 - w * 0.5, vp.y * 0.5 + 60)
+		_progress_fill.position = _progress_bg.position
+		_progress_fill.size = Vector2(w * frac, 5)
 
 
 class Reticle extends Control:

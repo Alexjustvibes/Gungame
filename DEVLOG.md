@@ -85,3 +85,37 @@
 **The network test (`tests/net_test.gd`)** runs two copies of the game on this PC, on loopback only. The client has to *find* the host by discovery, then walk, crouch, shoot, get shot, die and respawn. **20/20 pass.** It also caught a timing bug in the test itself (the client left before the host finished checking). Gunplay 28/28 and movement 12/12 still pass.
 
 **Heads-up for the real LAN test:** Windows has this Wi‑Fi set to **Public**, which blocks incoming LAN connections. Before her Mac can join a game hosted on this PC, set the Wi‑Fi to **Private**, and allow Godot/Gungame through the firewall when Windows asks.
+
+---
+
+## Entry #4: 2v2 Match Rules 🤖
+**2026-12-12**
+
+**The match, start to finish:**
+- **Lobby / warm-up:** everyone runs around, and getting shot just respawns you after 3 s. Teams are **ASH** (blue-grey) and **RUST** (rust-red), 2 each, auto-balanced. **T / D-pad ←** switches team. The host **holds Enter / D-pad →** for 1 s to start (holding avoids accidental starts).
+- **Countdown:** 5 s at your team's spawn. You can look around but not move.
+- **Live round (2:30):** elimination. At 0 HP you go **DOWN**, not dead:
+  - Down: crawl at 0.7 m/s, no shooting, aiming or healing, with a 30-point bleed pool that drains in about 20 s.
+  - A teammate **holds △ / E for 3.5 s** to revive you (you get back up with 30 HP). Letting go resets it, and you can't move or shoot while reviving.
+  - An enemy **holds △ / E for 1.5 s** to finish you, or just shoots you again.
+  - **If your whole team is down at the same time, you lose the round.** Nobody is left to pick you up.
+  - **Timeout:** the team with more players standing wins, then the team with more total health, otherwise it's a draw.
+- **No friendly fire.** Teammates still block your bullets, so don't shoot through your partner.
+- **First to 4 rounds** wins. Then it goes back to the lobby after 8 s.
+- **Joining mid-round:** you watch until the next round.
+- **When you're out:** your camera follows a teammate who's still alive.
+
+**HUD:** score + round timer at the top, then a roster (● up, ▼ down, ✕ out, * = you), a kill feed ("A downed B", "C revived B", "A finished B", "B bled out"), big centre calls ("ROUND 2 · 3…", "FIGHT", "ASH WINS THE ROUND"), "Hold △ to revive Sam" prompts with a progress bar, and a downed screen with a bleed-out countdown. Teammates get a name over their head (red **DOWN** when they need you). Enemies get nothing, so you have to spot them.
+
+**Real bugs the tests caught:**
+1. **Stuck crawling:** if you were finished while downed, you stayed flagged "downed" into the next round. You could only crawl and couldn't shoot. Fixed.
+2. **Bulletproof corpses:** dead players' hitboxes still stopped bullets, so a body worked as cover. Fixed: the dead can't be hit, and bullets pass over them.
+
+(Test-helper problems along the way: the scripted shooter released the trigger before its tick saw it, spawned inside the back wall, and stood behind its own teammate. All fixed in the tests, not the game.)
+
+**Tests:**
+- **Match test 27/27:** one process, 4 scripted players (the same path the bots will use), covering every rule above.
+- **Network test 26/26:** two copies of the game, now including teams and a real networked round (countdown freeze → live → the client's team goes down → "ASH WINS THE ROUND" reaches the client).
+- Gunplay 28/28 and movement 12/12 still pass.
+
+**Next:** bots to fill the empty slots, so me + her vs 2 bots works.

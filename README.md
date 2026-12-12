@@ -3,7 +3,7 @@
 A gritty, slow, scarce-ammo **2v2 third-person team shooter** built in Godot 4.7.
 Two players on the same network plus bots, with Windows and macOS supported and keyboard/mouse or a PS5 controller.
 
-> Work in progress. Right now: LAN multiplayer (free-for-all with respawns) on a greybox range, plus an offline practice range with target dummies.
+> Work in progress. Right now: LAN 2v2 matches (teams, elimination rounds, downed/revive/finish) on a greybox range, plus an offline practice range. Bots come next.
 
 ## Play (once builds are posted)
 Download the build for your system from the **Releases** page.
@@ -18,6 +18,13 @@ Download the build for your system from the **Releases** page.
 **Windows:** set your Wi‑Fi to **Private** (Settings → Network & internet → Wi‑Fi → your network), and click **Allow** when Windows Firewall asks about the game.
 **Mac:** click **Allow** when macOS asks about incoming connections or finding devices on your local network.
 
+## How a match works
+- **Lobby:** warm up, switch team with **T / D-pad ←**. The host **holds Enter / D-pad →** to start.
+- **Rounds:** last team standing wins. First to **4** wins the match.
+- At 0 HP you're **down**, not dead. Crawl to cover. A teammate **holds △ / E for 3.5 s** to revive you, and an enemy **holds △ / E for 1.5 s** (or shoots you) to finish you. You bleed out in about 20 s.
+- If your whole team is down at once, you lose the round.
+- No friendly fire, but teammates still block your bullets.
+
 ## Controls
 | Action | Keyboard / Mouse | PS5 controller |
 |---|---|---|
@@ -30,7 +37,9 @@ Download the build for your system from the **Releases** page.
 | Reload | R | □ |
 | Switch weapon | Tab / 1 / 2 | D-pad ↑ |
 | Heal (hold) | F | D-pad ↓ |
-| Interact / revive | E | △ |
+| Revive / finish (hold) | E | △ |
+| Switch team (lobby) | T | D-pad ← |
+| Start match (host, hold) | Enter | D-pad → |
 | Swap shoulder | Q | R3 |
 | Menu (pause) | Esc | Options |
 
@@ -39,4 +48,5 @@ Open `project.godot` in **Godot 4.7.2** and press F5.
 Automated checks (headless):
 - `Godot_console --headless --path . res://tests/movement_test.tscn`
 - `Godot_console --headless --path . res://tests/gunplay_test.tscn`
+- `Godot_console --headless --path . res://tests/match_test.tscn`
 - Network (two copies, loopback only): start `res://tests/net_test.tscn -- --role=host`, then `res://tests/net_test.tscn -- --role=client` in a second terminal

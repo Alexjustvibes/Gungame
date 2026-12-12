@@ -100,6 +100,8 @@ func _host() -> void:
 	var client_p := _other()
 	_check("client player is a puppet on the host", client_p.is_puppet())
 	_check("client's name arrived", client_p.display_name == "CLIENT", client_p.display_name)
+	_check("teams: host on ASH, client on RUST", _me().team == 0 and client_p.team == 1,
+		"host %d client %d" % [_me().team, client_p.team])
 	var start := client_p.global_position
 	var moved := await _wait_for(func(): return client_p.global_position.distance_to(start) > 1.0, 10.0)
 	_check("host sees the client walk", moved, "moved %.1f m" % client_p.global_position.distance_to(start))
@@ -113,13 +115,30 @@ func _host() -> void:
 	await _aim_and_fire(client_p)
 	var hit_client := await _wait_for(func(): return hits[0] > 0.0, 5.0)
 	_check("host's shot damaged the client", hit_client, "%.0f damage" % hits[0])
-	for k in 2:
+	for k in 4:  # ~33 damage a shot at 50 m (falloff), so up to 4 more
+		if client_p.health.dead:
+			break
 		await _wait_for(func(): return false, 0.6)
 		await _aim_and_fire(client_p)
 	var killed := await _wait_for(func(): return client_p.health.dead, 3.0)
-	_check("3 body shots down the client", killed, "client hp %.0f" % client_p.health.hp)
+	_check("long-range shots kill the client (lobby: no downed state)", killed, "client hp %.0f" % client_p.health.hp)
 	var back := await _wait_for(func(): return not client_p.health.dead and client_p.health.hp == 100.0, 6.0)
 	_check("host respawns the client after 3 s", back)
+
+	# A real match round over the network.
+	var m: Match = get_tree().current_scene.match_node
+	m.countdown_time = 2.0
+	await _wait_for(func(): return false, 1.0)
+	m.server_start_match()
+	var live := await _wait_for(func(): return m.phase == Match.Phase.LIVE, 5.0)
+	_check("match started: countdown -> live", live)
+	for k in 6:
+		if m.phase != Match.Phase.LIVE:
+			break
+		await _aim_and_fire(client_p)
+		await _wait_for(func(): return false, 0.5)
+	var over := await _wait_for(func(): return m.phase == Match.Phase.ROUND_OVER, 3.0)
+	_check("client's whole team down -> ASH wins round 1", over and m.score[0] == 1, str(m.score))
 	# Stay up until the client finishes its checks.
 	await _wait_for(func(): return multiplayer.get_peers().is_empty(), 20.0)
 
@@ -144,6 +163,8 @@ func _client() -> void:
 	_check("host player is a puppet here", host_p.is_puppet())
 	var hud_ok: bool = get_tree().current_scene.hud.player == _me()
 	_check("HUD follows my player", hud_ok)
+	await _wait_for(func(): return _me().team == 1 and host_p.team == 0, 3.0)
+	_check("I see the teams the host picked", _me().team == 1 and host_p.team == 0)
 
 	# Walk forward for a second, then crouch.
 	Input.action_press("move_forward")
@@ -176,9 +197,20 @@ func _client() -> void:
 	var revived := await _wait_for(func(): return not me.is_dead and me.health.hp == 100.0, 8.0)
 	_check("I respawn with full HP", revived, "after %.1f s" % ((Time.get_ticks_msec() - t) / 1000.0))
 	await get_tree().physics_frame
-	var spawn: Vector3 = RangeMap.SPAWNS[1][0]
+	var spawn: Vector3 = RangeMap.SPAWNS[2][0]  # RUST's first spawn
 	_check("back at my spawn point with full ammo", me.global_position.distance_to(spawn) < 1.0 and me.combat.mag() == 5,
 		"%.1f m from spawn, mag %d" % [me.global_position.distance_to(spawn), me.combat.mag()])
+	var m: Match = get_tree().current_scene.match_node
+	var announced := []
+	m.announcement.connect(func(t, _s): announced.append(t))
+	var cd := await _wait_for(func(): return m.phase == Match.Phase.COUNTDOWN, 10.0)
+	await get_tree().physics_frame
+	_check("I see the countdown and I'm frozen", cd and me.frozen)
+	var live := await _wait_for(func(): return m.phase == Match.Phase.LIVE, 5.0)
+	_check("round goes live for me too", live and not me.frozen)
+	var lost := await _wait_for(func(): return m.phase == Match.Phase.ROUND_OVER, 15.0)
+	_check("I see the round end with ASH 1 - 0", lost and m.score[0] == 1 and me.is_dead, "score %s dead %s" % [m.score, me.is_dead])
+	_check("big announcements reached me", announced.has("ROUND 1") and announced.has("ASH WINS THE ROUND"), str(announced))
 	await _wait_for(func(): return false, 1.0)  # let the host finish its checks
 	Net.leave("")
 	await get_tree().process_frame

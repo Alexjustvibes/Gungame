@@ -60,6 +60,21 @@ var hitboxes: Array[Hitbox] = []
 var input_blocked := false
 var display_name := "Player"
 
+# Match state (set by the Match on every computer).
+var team := -1                ## 0 = ASH, 1 = RUST, -1 = no team
+var frozen := false           ## round countdown: you can look around but not move
+var is_downed := false
+
+# Reviving a teammate / finishing an enemy (hold interact next to them).
+const INTERACT_RANGE := 1.9
+const REVIVE_TIME := 3.5
+const FINISH_TIME := 1.5
+const REVIVE_HP := 30.0
+const CRAWL_SPEED := 0.7
+var interact_target: Player = null
+var interact_kind := ""       ## "revive" or "finish"
+var interact_progress := 0.0  ## seconds held
+
 # Network state. The owner writes these every tick; the MultiplayerSynchronizer
 # in player.tscn sends them to everyone else, whose copies just follow along.
 var net_pos := Vector3.ZERO
@@ -72,6 +87,8 @@ var _bob_time := 0.0
 var _cam_height := 1.65
 var _crouch_lerp := 0.0
 var _pop_lerp := 0.0
+var _down_lerp := 0.0
+var _name_tag: Label3D
 
 @onready var body: Node3D = $Body
 @onready var collision: CollisionShape3D = $CollisionShape3D
@@ -95,6 +112,10 @@ func _ready() -> void:
 	add_child(health)
 	health.died.connect(_on_died)
 	health.revived.connect(_on_revived)
+	health.went_down.connect(_on_went_down)
+	health.got_up.connect(_on_got_up)
+	health.went_down.connect(func(_f): _broadcast_health())
+	health.got_up.connect(_broadcast_health)
 	# The host owns everyone's health and tells the other computers about changes.
 	health.damaged.connect(func(_a, _h, _f): _broadcast_health())
 	health.healed.connect(func(_a): _broadcast_health())
@@ -113,6 +134,10 @@ func _ready() -> void:
 	net_body_yaw = look_yaw
 	_cam_height = cam_height_stand
 	camera.current = is_local
+	add_to_group("players")
+	var mesh := $Body/Mesh as MeshInstance3D
+	mesh.mesh = mesh.mesh.duplicate()
+	(mesh.mesh as CapsuleMesh).material = (mesh.mesh as CapsuleMesh).material.duplicate()
 	if is_local:
 		add_to_group("local_player")
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -170,11 +195,25 @@ func _physics_process(delta: float) -> void:
 		_gather_local_input(delta)
 	if is_dead or input_blocked:
 		input = PlayerInput.new()
+	elif frozen:
+		var look_only := PlayerInput.new()
+		look_only.look = input.look
+		input = look_only
+	if is_downed:
+		# Down: you can only crawl and look around.
+		input.aim = false
+		input.fire = false
+		input.sprint = false
+		input.heal = false
+		input.reload_pressed = false
+		input.swap_weapon_pressed = false
+		input.crouch_pressed = false
+	_update_interact(delta)
 	_update_look()
 	_update_stance()
 	# Aim state is decided before shooting, so aiming and firing on the same
 	# tick fires an aimed shot.
-	is_aiming = input.aim and not combat.is_healing()
+	is_aiming = input.aim and not combat.is_healing() and interact_progress <= 0.0
 	combat.tick(delta)
 	_update_movement(delta)
 	_update_facing(delta)
@@ -220,9 +259,11 @@ func _update_stance() -> void:
 
 func _update_movement(delta: float) -> void:
 	var healing := combat.is_healing()
-	is_aiming = input.aim and not healing
+	is_aiming = input.aim and not healing and interact_progress <= 0.0
 	var move := input.move
-	var wants_sprint := input.sprint and not is_aiming and not healing and stance == Stance.STAND \
+	if interact_progress > 0.0:
+		move = Vector2.ZERO  # hands busy: you stay put while reviving / finishing
+	var wants_sprint := input.sprint and not is_aiming and not healing and not is_downed and stance == Stance.STAND \
 		and move.y < -0.3 and move.length() > 0.5
 	is_sprinting = wants_sprint
 
@@ -235,6 +276,8 @@ func _update_movement(delta: float) -> void:
 		top_speed = aim_walk_speed if is_aiming else walk_speed
 	if healing:
 		top_speed = minf(top_speed, crouch_speed * 0.8)  # patching up: barely moving
+	if is_downed:
+		top_speed = CRAWL_SPEED
 	# Analog stick: partial tilt = slower walk. Keyboard is always full.
 	if not is_sprinting:
 		top_speed *= clampf(move.length(), 0.0, 1.0)
@@ -304,10 +347,14 @@ func _process(delta: float) -> void:
 	var crouched := stance == Stance.CROUCH
 	_crouch_lerp = lerpf(_crouch_lerp, 1.0 if crouched else 0.0, 1.0 - exp(-8.0 * delta))
 	_cam_height = lerpf(cam_height_stand, cam_height_crouch, _crouch_lerp)
+	_down_lerp = lerpf(_down_lerp, 1.0 if is_downed else 0.0, 1.0 - exp(-6.0 * delta))
+	_cam_height = lerpf(_cam_height, 0.75, _down_lerp)
 
 	# Body visual squashes down when crouched (placeholder until real animation).
 	body.scale.y = lerpf(1.0, CROUCH_HEIGHT / STAND_HEIGHT, _crouch_lerp)
-	body.rotation.x = lerp_angle(body.rotation.x, -1.35 if is_dead else 0.0, 1.0 - exp(-6.0 * delta))
+	var tilt := -1.35 if is_dead else (-1.0 if is_downed else 0.0)
+	body.rotation.x = lerp_angle(body.rotation.x, tilt, 1.0 - exp(-6.0 * delta))
+	_update_name_tag()
 
 	cam_yaw.rotation.y = look_yaw + combat.view_offset.x
 	cam_pitch.rotation.x = look_pitch + combat.view_offset.y
@@ -364,10 +411,18 @@ func _make_hitboxes() -> void:
 func _place_hitboxes() -> void:
 	if hitboxes.is_empty():
 		return
+	# The dead can't be hit, and their bodies don't stop bullets.
+	var layer := 0 if is_dead else Hitbox.LAYER_HITBOX
+	for h in hitboxes:
+		h.collision_layer = layer
 	var crouched := stance == Stance.CROUCH
 	var popped := crouched and is_aiming  # popping up over cover exposes you
 	var body_shape := (hitboxes[0].get_child(0) as CollisionShape3D).shape as CapsuleShape3D
-	if not crouched:
+	if is_downed:
+		body_shape.height = 0.9
+		hitboxes[0].position.y = 0.4
+		hitboxes[1].position.y = 0.55
+	elif not crouched:
 		body_shape.height = 1.4
 		hitboxes[0].position.y = 0.75
 		hitboxes[1].position.y = 1.6
@@ -395,6 +450,7 @@ func muzzle_position() -> Vector3:
 
 func _on_died(_from: Node) -> void:
 	is_dead = true
+	is_downed = false  # finished while down: no longer "down", just out
 	is_aiming = false
 	is_sprinting = false
 
@@ -409,6 +465,7 @@ func revive_full() -> void:
 
 func _on_revived() -> void:
 	is_dead = false
+	is_downed = health.downed
 
 
 # --- network messages ------------------------------------------------------------
@@ -417,14 +474,14 @@ func _on_revived() -> void:
 
 func _broadcast_health() -> void:
 	if multiplayer.is_server() and Net.is_online():
-		rpc("_rpc_health_state", health.hp, health.dead)
+		rpc("_rpc_health_state", health.hp, health.dead, health.downed)
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _rpc_health_state(hp: float, dead: bool) -> void:
+func _rpc_health_state(hp: float, dead: bool, downed: bool) -> void:
 	if multiplayer.get_remote_sender_id() != 1:
 		return
-	health.apply_state(hp, dead)
+	health.apply_state(hp, dead, downed)
 
 
 ## Client -> host: "I fired from here in this direction."
@@ -472,6 +529,121 @@ func respawn_at(pos: Vector3, yaw: float) -> void:
 	look_yaw = yaw
 	look_pitch = 0.0
 	body.rotation.y = yaw
+	interact_progress = 0.0
+	interact_target = null
 	combat.refill()
 	if stance == Stance.CROUCH:
 		_set_stance(Stance.STAND)
+
+
+# --- downed, revive and finish -----------------------------------------------------
+
+func _on_went_down(_from: Node) -> void:
+	is_downed = true
+	is_aiming = false
+	is_sprinting = false
+	interact_progress = 0.0
+	if stance == Stance.STAND:
+		_set_stance(Stance.CROUCH)
+
+
+func _on_got_up() -> void:
+	is_downed = false
+
+
+func _update_interact(delta: float) -> void:
+	var target := _find_interact_target() if (input.interact and health.is_up()) else null
+	if target == null or target != interact_target:
+		interact_progress = 0.0
+	interact_target = target
+	if target == null:
+		interact_kind = ""
+		return
+	interact_kind = "revive" if (team >= 0 and target.team == team) else "finish"
+	interact_progress += delta
+	if interact_progress >= interact_duration():
+		interact_progress = 0.0
+		if multiplayer.is_server():
+			server_interact(target, interact_kind)
+		else:
+			rpc_id(1, "_rpc_request_interact", str(target.name), interact_kind)
+
+
+func interact_duration() -> float:
+	return REVIVE_TIME if interact_kind == "revive" else FINISH_TIME
+
+
+func _find_interact_target() -> Player:
+	var best: Player = null
+	var best_d := INTERACT_RANGE
+	for n in get_tree().get_nodes_in_group("players"):
+		var p := n as Player
+		if p == self or not p.health.downed:
+			continue
+		var d := p.global_position.distance_to(global_position)
+		if d < best_d:
+			best = p
+			best_d = d
+	return best
+
+
+## Host only: carry out a finished revive / finish.
+func server_interact(target: Player, kind: String) -> void:
+	if not is_instance_valid(target) or not target.health.downed or not health.is_up():
+		return
+	if target.global_position.distance_to(global_position) > INTERACT_RANGE + 0.6:
+		return
+	var same_team := team >= 0 and target.team == team
+	if kind == "revive" and same_team:
+		target.health.revive_from_downed(REVIVE_HP)
+		_match_event("%s revived %s" % [display_name, target.display_name])
+	elif kind == "finish" and not same_team:
+		target.health.kill(self)
+		_match_event("%s finished %s" % [display_name, target.display_name])
+
+
+func _match_event(text: String) -> void:
+	var m := get_tree().get_first_node_in_group("match")
+	if m:
+		m.call("announce_event", text)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_request_interact(target_name: String, kind: String) -> void:
+	if not multiplayer.is_server() or multiplayer.get_remote_sender_id() != get_multiplayer_authority():
+		return
+	var target := get_parent().get_node_or_null(target_name) as Player
+	if target:
+		server_interact(target, kind)
+
+
+# --- team look ---------------------------------------------------------------------
+
+const TEAM_COLORS := [Color(0.42, 0.52, 0.6), Color(0.62, 0.36, 0.24)]
+
+func set_team(t: int) -> void:
+	team = t
+	var mat := ((($Body/Mesh as MeshInstance3D).mesh as CapsuleMesh).material) as StandardMaterial3D
+	mat.albedo_color = TEAM_COLORS[t] if t >= 0 and t < TEAM_COLORS.size() else Color(0.34, 0.37, 0.3)
+
+
+## Teammates get a name over their head (red "DOWN" when they need a revive).
+## Enemies get nothing: you have to spot them.
+func _update_name_tag() -> void:
+	var local := get_tree().get_first_node_in_group("local_player") as Player
+	var want_tag := local != null and local != self and team >= 0 and local.team == team and not is_dead
+	if want_tag and _name_tag == null:
+		_name_tag = Label3D.new()
+		_name_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_name_tag.no_depth_test = true
+		_name_tag.fixed_size = true
+		_name_tag.pixel_size = 0.0012
+		_name_tag.font_size = 28
+		_name_tag.outline_size = 8
+		add_child(_name_tag)
+	if _name_tag:
+		_name_tag.visible = want_tag
+		if want_tag:
+			_name_tag.position.y = 1.0 if is_downed else 2.05
+			_name_tag.text = ("DOWN  " + display_name) if is_downed else display_name
+			_name_tag.modulate = Color(0.95, 0.35, 0.3) if is_downed else Color(0.85, 0.9, 0.95)
