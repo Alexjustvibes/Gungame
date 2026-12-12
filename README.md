@@ -3,7 +3,7 @@
 A gritty, slow, scarce-ammo **2v2 third-person team shooter** built in Godot 4.7.
 Two players on the same network plus bots, with Windows and macOS supported and keyboard/mouse or a PS5 controller.
 
-> Work in progress. Right now: LAN 2v2 matches (teams, elimination rounds, downed/revive/finish) on a greybox range, plus an offline practice range. Bots come next.
+> Work in progress. Right now: LAN 2v2 matches with bots filling empty seats (or solo vs bots), elimination rounds, downed/revive/finish, on a greybox range, plus an offline practice range. A proper map comes next.
 
 ## Play (once builds are posted)
 Download the build for your system from the **Releases** page.
@@ -14,6 +14,8 @@ Download the build for your system from the **Releases** page.
 1. One person clicks **Host LAN game**.
 2. Everyone else waits a second on the main menu. The game shows up under **Games on your network**. Click it (or press ✕).
 3. If it doesn't show up, type the host's IP (shown on the host's menu) into **Join IP**.
+
+**Bots** fill any empty seats. Players team up first (you and a friend on ASH vs 2 bots on RUST). When someone joins, a bot gives up its seat, and when they leave, a bot takes it back. Set **Bot skill** (Easy / Normal / Hard) on the main menu. **Play vs bots (solo)** is you + a bot teammate vs 2 bots, with no network needed.
 
 **Windows:** set your Wi‑Fi to **Private** (Settings → Network & internet → Wi‑Fi → your network), and click **Allow** when Windows Firewall asks about the game.
 **Mac:** click **Allow** when macOS asks about incoming connections or finding devices on your local network.
@@ -49,4 +51,7 @@ Automated checks (headless):
 - `Godot_console --headless --path . res://tests/movement_test.tscn`
 - `Godot_console --headless --path . res://tests/gunplay_test.tscn`
 - `Godot_console --headless --path . res://tests/match_test.tscn`
+- `Godot_console --headless --path . res://tests/bot_test.tscn --fixed-fps 60` (bot behaviour)
+- `Godot_console --headless --path . res://tests/bot_match_test.tscn --fixed-fps 60 -- --level=normal` (4 bots play a whole match)
+- Bots over the network: `res://tests/bot_net_test.tscn -- --role=host`, then `-- --role=client` in a second terminal (`-- --role=solo` for solo mode)
 - Network (two copies, loopback only): start `res://tests/net_test.tscn -- --role=host`, then `res://tests/net_test.tscn -- --role=client` in a second terminal

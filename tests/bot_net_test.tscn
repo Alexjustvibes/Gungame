@@ -1,0 +1,8 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/bot_net_test.gd" id="1_test"]
+
+[node name="BotNetTest" type="Node"]
+
+[node name="Runner" type="Node" parent="."]
+script = ExtResource("1_test")

@@ -17,11 +17,62 @@ var _mat_concrete: StandardMaterial3D
 var _mat_wood: StandardMaterial3D
 var _mat_metal: StandardMaterial3D
 
+## Spots next to waist-high-or-taller cover, on the walkable ground (for bots).
+var cover_points: Array[Vector3] = []
+var nav_region: NavigationRegion3D
+var _cover_boxes: Array = []   # [position, size]
+
 
 func _ready() -> void:
+	add_to_group("nav_source")
+	add_to_group("map")
 	_make_materials()
 	_make_environment()
 	_make_geometry()
+	_bake_navigation()
+
+
+## Walkable-area mesh for bot pathfinding, built from the level's colliders.
+## Low ceilings (the crawl tunnel) are left out: bots don't crawl through it.
+func _bake_navigation() -> void:
+	var nm := NavigationMesh.new()
+	nm.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
+	nm.geometry_collision_mask = Hitbox.LAYER_WORLD
+	nm.geometry_source_geometry_mode = NavigationMesh.SOURCE_GEOMETRY_GROUPS_WITH_CHILDREN
+	nm.geometry_source_group_name = &"nav_source"
+	nm.cell_size = 0.25
+	nm.cell_height = 0.25
+	nm.agent_radius = 0.5
+	nm.agent_height = 1.75
+	nm.agent_max_climb = 0.25
+	nm.agent_max_slope = 40.0
+	nav_region = NavigationRegion3D.new()
+	nav_region.name = "Navigation"
+	nav_region.navigation_mesh = nm
+	add_child(nav_region)
+	nav_region.bake_navigation_mesh(false)
+	_make_cover_points()
+
+
+func _make_cover_points() -> void:
+	cover_points.clear()
+	for b in _cover_boxes:
+		var pos: Vector3 = b[0]
+		var size: Vector3 = b[1]
+		var hx := size.x * 0.5 + 0.55
+		var hz := size.z * 0.5 + 0.55
+		# Along each face, every ~1.6 m.
+		for face in [[Vector3(hx, 0, 0), size.z], [Vector3(-hx, 0, 0), size.z],
+				[Vector3(0, 0, hz), size.x], [Vector3(0, 0, -hz), size.x]]:
+			var off: Vector3 = face[0]
+			var length: float = face[1]
+			var along := Vector3(0, 0, 1) if off.x != 0.0 else Vector3(1, 0, 0)
+			var n := maxi(1, int(length / 1.6))
+			for i in n:
+				var t := (float(i) + 0.5) / n - 0.5
+				var spot := Vector3(pos.x, 0.0, pos.z) + off + along * t * length
+				if absf(spot.x) < 29.0 and absf(spot.z) < 29.0:
+					cover_points.append(spot)
 
 
 func _make_materials() -> void:
@@ -123,4 +174,6 @@ func _box(pos: Vector3, size: Vector3, mat: Material) -> StaticBody3D:
 	col.shape = shape
 	body.add_child(col)
 	add_child(body)
+	if size.y >= 0.9 and size.x < 50.0 and size.z < 50.0 and pos.y - size.y * 0.5 < 0.2:
+		_cover_boxes.append([pos, size])
 	return body

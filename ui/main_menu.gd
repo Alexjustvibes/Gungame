@@ -56,6 +56,22 @@ func _ready() -> void:
 
 	_host_btn = _button("Host LAN game", func(): Net.host())
 	col.add_child(_host_btn)
+	var bot_row := HBoxContainer.new()
+	bot_row.add_theme_constant_override("separation", 8)
+	var solo_btn := _button("Play vs bots (solo)", func(): Net.play_solo())
+	solo_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bot_row.add_child(solo_btn)
+	var lvl_btn := _button("", Callable())
+	lvl_btn.custom_minimum_size = Vector2(190, 0)
+	var show_lvl := func(): lvl_btn.text = "Bot skill: %s" % Net.bot_level.capitalize()
+	show_lvl.call()
+	lvl_btn.pressed.connect(func():
+		var order := ["easy", "normal", "hard"]
+		Net.bot_level = order[(order.find(Net.bot_level) + 1) % order.size()]
+		Net.save_settings()
+		show_lvl.call())
+	bot_row.add_child(lvl_btn)
+	col.add_child(bot_row)
 	col.add_child(_button("Practice range (offline)", func(): get_tree().change_scene_to_file(PRACTICE_SCENE)))
 
 	col.add_child(_gap(8))
@@ -122,7 +138,8 @@ func _button(text: String, on_press: Callable) -> Button:
 	b.text = text
 	b.custom_minimum_size = Vector2(0, 44)
 	b.add_theme_font_size_override("font_size", 20)
-	b.pressed.connect(on_press)
+	if on_press.is_valid():
+		b.pressed.connect(on_press)
 	return b
 
 

@@ -8,12 +8,15 @@ const PLAYER_SCENE := preload("res://player/player.tscn")
 const HUD_SCRIPT := preload("res://ui/hud.gd")
 const PAUSE_SCRIPT := preload("res://ui/pause_menu.gd")
 const START_HOLD := 1.0
+const BOT_NAMES := ["Hale", "Wren", "Moss", "Pike", "Cole", "Vale", "Reed", "Lark"]
 
 var players_root: Node3D
 var spawner: MultiplayerSpawner
 var match_node: Match
 var hud: CanvasLayer
-var _names := {}   # peer id -> display name
+var _names := {}   # peer id -> display name (humans only)
+var _bot_serial := 0
+var _bot_names_used := {}
 var _start_held := 0.0
 
 
@@ -53,6 +56,8 @@ func _ready() -> void:
 		multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 		_names[1] = Net.player_name
 		_server_add_player(1)
+		match_node.team_changed.connect(_assign_bot_roles)
+		_fill_bots.call_deferred()
 	else:
 		multiplayer.connected_to_server.connect(func():
 			_rpc_hello.rpc_id(1, Net.player_name, Net.version()))
@@ -60,7 +65,9 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	var lines := []
-	if multiplayer.is_server():
+	if Net.solo:
+		lines.append("Solo vs bots (%s)" % Net.bot_level)
+	elif multiplayer.is_server():
 		lines.append("Hosting  ·  " + ", ".join(Net.local_ips()))
 	if players_root.get_child_count() == 0:
 		lines.append("Connecting...")
@@ -105,11 +112,12 @@ func _rpc_hello(player_name: String, version: String) -> void:
 	if version != Net.version():
 		_rpc_kicked.rpc_id(id, "Version mismatch: host has %s, you have %s." % [Net.version(), version])
 		return
-	if players_root.get_child_count() >= Net.MAX_PLAYERS:
+	if _names.size() >= Net.MAX_PLAYERS:
 		_rpc_kicked.rpc_id(id, "That game is full.")
 		return
 	_names[id] = player_name.substr(0, 16)
 	_server_add_player(id)
+	_fill_bots.call_deferred()
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -125,26 +133,106 @@ func _on_peer_disconnected(id: int) -> void:
 		match_node.announce_event("%s left" % (p as Player).display_name)
 		p.queue_free()  # the spawner removes it on every client too
 		match_node.server_remove_player(str(id))
+		_fill_bots.call_deferred()
 
 
 func _server_add_player(id: int) -> void:
-	# Pick the team first so the player appears at the right spawn straight away.
-	var t := match_node.pick_team()
+	# Humans team up first (you and your friend vs the bots); a bot gives up its seat.
+	var t := _human_team()
+	if match_node.team_count(t) >= Match.TEAM_SIZE:
+		_remove_bot(t)
 	var spawn: Array = RangeMap.SPAWNS[t * 2 + mini(match_node.team_count(t), 1)]
 	spawner.spawn({"id": id, "pos": spawn[0], "yaw": spawn[1], "name": _names.get(id, "Player"), "team": t})
+
+
+func _humans_on(t: int) -> int:
+	var n := 0
+	for p in match_node.team_players(t):
+		if not p.is_bot:
+			n += 1
+	return n
+
+
+func _human_team() -> int:
+	if not Net.fill_bots:
+		return match_node.pick_team()  # no bots: split the humans up
+	if _humans_on(0) < Match.TEAM_SIZE:
+		return 0
+	return 1
+
+
+# --- bots (host only) -------------------------------------------------------------
+
+## Top both teams up to 2 with bots.
+func _fill_bots() -> void:
+	if not multiplayer.is_server() or not is_inside_tree():
+		return
+	if not Net.fill_bots:
+		return
+	for t in 2:
+		while match_node.team_count(t) + _pending_bots(t) < Match.TEAM_SIZE:
+			_add_bot(t)
+	_assign_bot_roles.call_deferred()
+
+
+var _pending := {0: 0, 1: 0}   # bots spawned but not registered with the match yet
+
+func _pending_bots(t: int) -> int:
+	return _pending[t]
+
+
+func _add_bot(t: int) -> void:
+	_bot_serial += 1
+	var bot_name := "Bot"
+	for n in BOT_NAMES:
+		if not _bot_names_used.has(n):
+			bot_name = n
+			break
+	_bot_names_used[bot_name] = true
+	var spawn: Array = RangeMap.SPAWNS[t * 2 + mini(match_node.team_count(t) + _pending[t], 1)]
+	_pending[t] += 1
+	spawner.spawn({"id": 1, "node": "Bot%d" % _bot_serial, "bot": true, "pos": spawn[0], "yaw": spawn[1],
+		"name": bot_name + " (bot)", "team": t})
+
+
+func _remove_bot(t: int) -> void:
+	for p in match_node.team_players(t):
+		if p.is_bot:
+			_bot_names_used.erase(p.display_name.trim_suffix(" (bot)"))
+			match_node.server_remove_player(str(p.name))
+			p.queue_free()
+			return
+
+
+## Bot alone with humans: sticks with them. Two bots: one holds, one flanks.
+func _assign_bot_roles() -> void:
+	for t in 2:
+		var first := true
+		for p in match_node.team_players(t):
+			if not p.is_bot or not p.has_node("Brain"):
+				continue
+			var brain := p.get_node("Brain") as BotBrain
+			var all_bots := _humans_on(t) == 0
+			brain.role = "flanker" if (all_bots and not first) else "anchor"
+			first = false
 
 
 ## Runs on every computer when the host spawns a player.
 func _spawn_player(data: Dictionary) -> Node:
 	var p: Player = PLAYER_SCENE.instantiate()
 	var id: int = data.id
-	p.name = str(id)
+	p.is_bot = data.get("bot", false)
+	p.name = data.get("node", str(id))
 	p.display_name = data.name
 	p.position = data.pos
 	p.rotation.y = data.yaw
-	p.is_local = id == multiplayer.get_unique_id()
+	p.is_local = id == multiplayer.get_unique_id() and not p.is_bot
 	p.set_multiplayer_authority(id)
 	p.set_meta("team", data.get("team", 0))
+	if p.is_bot and multiplayer.is_server():
+		var brain := BotBrain.new()
+		brain.name = "Brain"
+		p.add_child(brain)
 	p.ready.connect(_on_player_ready.bind(p), CONNECT_ONE_SHOT)
 	return p
 
@@ -153,6 +241,12 @@ func _on_player_ready(p: Player) -> void:
 	if p.is_local:
 		hud.call("set_player", p)
 	if multiplayer.is_server():
+		if p.is_bot:
+			var t: int = p.get_meta("team", 0)
+			_pending[t] = maxi(_pending[t] - 1, 0)
+			(p.get_node("Brain") as BotBrain).setup(p, match_node, Net.bot_level)
 		match_node.server_add_player(p)
+		if p.is_bot:
+			_assign_bot_roles()
 	else:
 		match_node.call("_apply_local")

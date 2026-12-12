@@ -24,6 +24,9 @@ const GAME_ID := "gungame"
 var player_name := "Player"
 ## Tests: keep all traffic on 127.0.0.1 so no firewall prompt appears.
 var loopback_only := false
+var fill_bots := true          ## host: bots take any empty slots
+var bot_level := "normal"      ## easy / normal / hard
+var solo := false              ## "Play vs bots": no network at all
 ## "ip" -> {ip, port, name, players, max, version, seen}
 var found_hosts := {}
 var last_error := ""
@@ -56,6 +59,15 @@ func is_online() -> bool:
 
 func host() -> void:
 	_mode = "host"
+	solo = false
+	stop_discovery()
+	get_tree().change_scene_to_file(GAME_SCENE)
+
+
+## You + bots, nothing on the network (no firewall prompt).
+func play_solo() -> void:
+	_mode = "solo"
+	solo = true
 	stop_discovery()
 	get_tree().change_scene_to_file(GAME_SCENE)
 
@@ -72,6 +84,10 @@ func join(ip: String) -> void:
 func start_pending() -> Error:
 	var peer := ENetMultiplayerPeer.new()
 	var err: Error
+	if _mode == "solo":
+		multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+		_mode = ""
+		return OK
 	if _mode == "host":
 		if loopback_only:
 			peer.set_bind_ip("127.0.0.1")
@@ -102,6 +118,7 @@ func leave(reason := "") -> void:
 		multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	_mode = ""
+	solo = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	get_tree().change_scene_to_file(MENU_SCENE)
 
@@ -223,6 +240,8 @@ func _is_172_private(ip: String) -> bool:
 func save_settings() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("player", "name", player_name)
+	cfg.set_value("bots", "level", bot_level)
+	cfg.set_value("bots", "fill", fill_bots)
 	cfg.save("user://settings.cfg")
 
 
@@ -230,3 +249,5 @@ func _load_settings() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load("user://settings.cfg") == OK:
 		player_name = str(cfg.get_value("player", "name", player_name))
+		bot_level = str(cfg.get_value("bots", "level", bot_level))
+		fill_bots = bool(cfg.get_value("bots", "fill", fill_bots))

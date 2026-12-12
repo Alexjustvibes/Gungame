@@ -119,3 +119,54 @@
 - Gunplay 28/28 and movement 12/12 still pass.
 
 **Next:** bots to fill the empty slots, so me + her vs 2 bots works.
+
+---
+
+## Entry #5: Bots 🤖
+**2026-12-12**
+
+**What they are:** a bot is a normal player with a "brain" that runs only on the host's computer. Every tick it fills in the same controller input a human would. So bots follow every rule you do: sway, recoil, 5-round mags, slow reloads, slow heals, going down, bleeding out. They can't cheat on aim or ammo.
+
+**Where they show up:**
+- **Empty seats get bots.** Players team up first, so it's you + your friend on ASH vs 2 bots on RUST. Alone, you get a bot teammate.
+- When someone joins, a bot hands over its seat. When they leave, a bot takes it back.
+- In the lobby, **T** can swap you with a bot on the other team.
+- Menu: **Play vs bots (solo)**, which needs no network (no firewall prompt), and **Bot skill: Easy / Normal / Hard**.
+- On your friend's Mac, bots are just synced players. The host does all their thinking.
+
+**How they think** (most urgent first):
+- **Down:** crawl toward a teammate.
+- **Enemy in range:** fight.
+  - Reaction time before the first shot: 0.4–0.9 s depending on skill.
+  - The first aim is off by a few degrees and settles in, with a small shake that never fully goes away.
+  - Only fires with a clear line. Aims at the head if that's all that shows over cover.
+  - Crouches at long range. Strafes up close.
+  - **Won't waste scarce ammo on shots past its effective range (28/36/46 m)**. It closes in instead.
+  - After ~4 s without a shot, it moves to a new angle.
+- **Hurt or empty mid-fight:** runs to the nearest spot that blocks the enemy's view. It prefers cover tall enough to hide its head.
+- **Teammate down and no enemy close:** goes to revive (holds △ for 3.5 s like you).
+- **Enemy down that it knows about:** goes over and finishes them.
+- **Hurt and nobody around:** crouches and heals.
+- **Heard a gunshot or saw someone a moment ago:** pushes there. With 2 bots on a team, one pushes and **one flanks wide**.
+- **Nothing known:** moves up with the team and checks cover spots on the enemy's side.
+- **Senses:** sees in a cone in front (wider when harder) and notices you within 6 m even from behind. Can't see through walls. Misses a crouched, still player far off in the haze. **Hears gunshots** within 45 m.
+- **Moving around:** follows a walkable-area map of the level (routes around walls and up the ramp; skips the crawl tunnel) and gets itself unstuck if it bumps into something.
+
+**Bugs found along the way:**
+- **Riding on heads:** if you stood on someone's head and they moved or respawned, you got carried with them. Players no longer ride on each other.
+- **Bot logic fixes:**
+  - Sprinting kept cancelling bot reloads.
+  - A bot with an empty pistol never switched back to its loaded carbine.
+  - Bots traded long-range shots across the map until everyone was out of ammo.
+  - Bots wouldn't revive a teammate while an enemy 50 m away was in view.
+  - Bots stared forever at someone crouched behind low cover.
+
+**Tests:**
+- **Bot behaviour 17/17:** sees in front but not behind or through walls, misses a crouched player in the haze, hears a shot and turns, reacts in 0.4–2 s, downs a standing target, isn't a perfect aimbot (~60–85% hits at 25 m), crosses the map around walls, revives a teammate, finishes an enemy, reloads, heals, takes cover when hurt and empty, and never shoots a teammate.
+- **Bot vs bot full matches:** easy, normal and hard all finish. Rounds end by a wipe, nobody gets stuck, revives and finishes happen, and the scores were close on easy (2–4) and normal (3–4).
+- **Bots over the network (two copies) 12/12:** alone you get 3 bots. Your friend joins and takes your bot teammate's seat (you two vs 2 bots). On their screen, the bots move and win the round against two idle players. When they leave, a bot refills the seat. **Solo mode 3/3.**
+- All earlier tests still pass: movement 12, gunplay 28, match 27, network 26.
+
+**Known:** rounds on this practice range are short (10–20 s between bots) because the two spawns can see each other across open ground. The real map in step 9 fixes that with proper sightlines.
+
+**Next:** a greybox map built for 2v2: routes, cover, and no spawn-to-spawn sightlines.

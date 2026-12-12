@@ -16,6 +16,7 @@ func _ready() -> void:
 		if a.begins_with("--role="):
 			role = a.substr(7)
 	Net.loopback_only = true
+	Net.fill_bots = false  # this test is about two humans; bots have their own test
 	Net.player_name = role.to_upper()
 	Controls.using_gamepad = true  # headless has no mouse to capture
 	# This node must survive the scene change into the game, so move it to the root.

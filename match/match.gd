@@ -13,6 +13,7 @@ extends Node
 ## MATCH_OVER first team to 4 rounds wins; back to the lobby after 8 s
 
 signal state_changed
+signal team_changed   ## host: someone switched team (bots may need new roles)
 signal event(text: String)
 signal announcement(text: String, seconds: float)
 
@@ -109,11 +110,21 @@ func server_switch_team(p: Player) -> void:
 		return
 	var t: int = 1 - teams.get(str(p.name), 0)
 	if team_count(t) >= TEAM_SIZE:
-		announce_event("%s is full" % TEAM_NAMES[t])
-		return
+		# Full: trade places with a bot on that team, if there is one.
+		var bot: Player = null
+		for m in team_players(t):
+			if m.is_bot:
+				bot = m
+		if bot == null:
+			announce_event("%s is full" % TEAM_NAMES[t])
+			return
+		teams[str(bot.name)] = 1 - t
+		bot.set_team(1 - t)
 	teams[str(p.name)] = t
 	p.set_team(t)
-	_respawn(p)
+	for m in all_players():
+		_respawn(m)
+	team_changed.emit()
 	_send_state()
 
 

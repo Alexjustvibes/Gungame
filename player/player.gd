@@ -62,6 +62,7 @@ var display_name := "Player"
 
 # Match state (set by the Match on every computer).
 var team := -1                ## 0 = ASH, 1 = RUST, -1 = no team
+var is_bot := false           ## driven by a BotBrain on the host
 var frozen := false           ## round countdown: you can look around but not move
 var is_downed := false
 
@@ -99,6 +100,8 @@ var _name_tag: Label3D
 
 
 func _ready() -> void:
+	# Never ride along on another player (standing on a head, then they move).
+	platform_floor_layers = Hitbox.LAYER_WORLD
 	# The capsule shape is shared from the scene file; give this player its own
 	# copy so crouching one player never shrinks another.
 	collision.shape = collision.shape.duplicate()

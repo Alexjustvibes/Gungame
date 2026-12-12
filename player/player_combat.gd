@@ -37,6 +37,7 @@ var view_offset := Vector2.ZERO ## sway + recoil, radians (x = yaw, y = pitch)
 var reticle_on_target := false  ## used for controller aim-slowdown
 var last_shot := {}             ## debug / tests: details of the most recent shot
 var precision_test := false     ## tests only: removes sway and spread for exact aiming
+var shots_fired := 0             ## bots "hear" gunfire by watching this go up
 
 var _cooldown := 0.0
 var _fire_was_down := false
@@ -191,6 +192,7 @@ func _try_fire() -> void:
 		return
 	var w := weapon()
 	mags[current] -= 1
+	shots_fired += 1
 	_cooldown = w.fire_interval
 
 	var dir := _apply_spread(aim_direction(), 0.0 if precision_test else _spread_deg())
@@ -233,6 +235,8 @@ func _try_fire() -> void:
 ## show the shot to everyone else.
 func server_resolve_shot(origin: Vector3, shot_dir: Vector3, weapon_index: int) -> void:
 	var w := weapons[clampi(weapon_index, 0, weapons.size() - 1)]
+	if player.get_multiplayer_authority() != multiplayer.get_unique_id():
+		shots_fired += 1  # a client's shot: count it here so the host's bots hear it
 	var hit := _ray(origin, shot_dir, 300.0)
 	var end: Vector3 = hit.get("position", origin + shot_dir * 300.0)
 	var killed := false
