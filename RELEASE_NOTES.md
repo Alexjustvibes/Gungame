@@ -1,5 +1,9 @@
 **Gungame**: a gritty, slow, scarce-ammo 2v2 third-person shooter for your home network. You and a friend vs bots, or solo vs bots.
 
+## 0.6.1
+- **Fixed weapon switching (mouse wheel & `1`/`2`):** latched one-shot gameplay inputs in `_unhandled_input()` so scrolling the mouse wheel (and fast `1`/`2`, reload, crouch, shoulder-swap, ping, melee, and throw-release taps) never gets dropped between 60 Hz physics ticks. Updated HUD prompt to `1 / 2 / Wheel`.
+- **Fixed loadout weapons in matches:** added `Player.set_loadout()` so your chosen Primary, Sidearm, and Throwable from Main Menu or Lobby Pause Menu actually equip on spawn and on live lobby changes.
+
 ## 0.6.0
 - **New map: Sluiceway.** A concrete canal lock at dawn with a raised pipe levee, a sluice gate in the middle, and a pump house — alongside a full visual overhaul of **Cinder Yard** and the **Practice Range**. The host picks the map on the main menu (**Match setup**), plus rounds to win (3–6), bots on/off, and bot skill.
 - **Loadouts (6 weapons + throwables):** pick a primary (Drover Carbine, Barrow Pump shotgun with interruptible shell-by-shell reload, Kestrel 9mm full-auto SMG, or Vesper .308 marksman rifle), a sidearm (Tally Pistol or Anvil .357 revolver), and a throwable (Smoke or Frag). Available on the main menu, in the lobby pause menu, and live in the **Practice Range** (press **H** to refill ammo & gear).

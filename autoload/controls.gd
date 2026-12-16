@@ -35,7 +35,7 @@ const PROMPTS := {
 	"reload": ["R", "□", "X"],
 	"interact": ["E", "△", "Y"],
 	"swap_shoulder": ["Q", "R3", "RS"],
-	"switch_weapon": ["Wheel", "D-pad ↑", "D-pad ↑"],
+	"switch_weapon": ["1 / 2 / Wheel", "D-pad ↑", "D-pad ↑"],
 	"slot_1": ["1", "D-pad ↑", "D-pad ↑"],
 	"slot_2": ["2", "D-pad ↑", "D-pad ↑"],
 	"slot_3": ["3", "R1", "RB"],

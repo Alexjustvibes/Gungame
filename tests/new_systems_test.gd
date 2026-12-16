@@ -169,6 +169,51 @@ func _test_weapons_and_penetration() -> void:
 			loadout_ok = false
 	_check("set_loadout() equips all primaries, secondaries, and throwables cleanly", loadout_ok)
 
+	# Player.set_loadout() (NetGame / TestRange string call path) + wheel & 1/2 switching.
+	var has_p_loadout := shooter.has_method(&"set_loadout")
+	if has_p_loadout:
+		shooter.call(&"set_loadout", "shotgun", "revolver", "frag")
+	_check("Player.set_loadout() accepts String args and equips weapons + throwable",
+		has_p_loadout and shooter.combat.weapons[0].id == &"shotgun"
+		and shooter.combat.weapons[1].id == &"revolver"
+		and shooter.combat.tactical_id == &"frag",
+		"has=%s p=%s s=%s t=%s" % [has_p_loadout, shooter.combat.weapons[0].id, shooter.combat.weapons[1].id, shooter.combat.tactical_id])
+
+	var local_p := _spawn_player(_arena, Vector3(4.0, 0.1, 4.5), "LocalSwap", 0)
+	local_p.is_local = true
+	await _ticks(4)
+	var wheel_down := InputEventMouseButton.new()
+	wheel_down.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	wheel_down.pressed = true
+	local_p._unhandled_input(wheel_down)
+	await _ticks(int(ceil(local_p.combat.weapons[1].equip_time * 60.0)) + 4)
+	var swapped_wheel_1 := local_p.combat.current == 1
+	var wheel_up := InputEventMouseButton.new()
+	wheel_up.button_index = MOUSE_BUTTON_WHEEL_UP
+	wheel_up.pressed = true
+	local_p._unhandled_input(wheel_up)
+	await _ticks(int(ceil(local_p.combat.weapons[0].equip_time * 60.0)) + 4)
+	var swapped_wheel_0 := local_p.combat.current == 0
+	_check("mouse wheel switches primary <-> secondary via _unhandled_input",
+		swapped_wheel_1 and swapped_wheel_0, "to1=%s to0=%s" % [swapped_wheel_1, swapped_wheel_0])
+
+	var key2 := InputEventKey.new()
+	key2.physical_keycode = KEY_2
+	key2.pressed = true
+	local_p._unhandled_input(key2)
+	await _ticks(int(ceil(local_p.combat.weapons[1].equip_time * 60.0)) + 4)
+	var swapped_key2 := local_p.combat.current == 1
+	var key1 := InputEventKey.new()
+	key1.physical_keycode = KEY_1
+	key1.pressed = true
+	local_p._unhandled_input(key1)
+	await _ticks(int(ceil(local_p.combat.weapons[0].equip_time * 60.0)) + 4)
+	var swapped_key1 := local_p.combat.current == 0
+	_check("keys 1 and 2 switch directly between primary and secondary",
+		swapped_key2 and swapped_key1, "k2=%s k1=%s" % [swapped_key2, swapped_key1])
+	local_p.queue_free()
+	await _ticks(2)
+
 	# Shotgun (Barrow Pump): > 50 close body damage in 1 trigger pull + shell_reload & interrupt.
 	var sg := WeaponData.by_id(&"shotgun")
 	shooter.combat.set_loadout(&"shotgun", &"pistol")

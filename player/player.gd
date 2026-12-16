@@ -185,6 +185,14 @@ func is_puppet() -> bool:
 # --- input ---------------------------------------------------------------------
 
 var _mouse_look := Vector2.ZERO
+var _pending_crouch := false
+var _pending_reload := false
+var _pending_swap_shoulder := false
+var _pending_swap_weapon := false
+var _pending_weapon_slot := -1
+var _pending_ping := false
+var _pending_melee := false
+var _pending_tactical_released := false
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_local:
@@ -192,6 +200,29 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED \
 			and not input_blocked:
 		_mouse_look += event.relative * Controls.mouse_sensitivity
+		return
+	if input_blocked:
+		return
+	# Latch one-shot actions (especially mouse wheel up/down, which releases in the
+	# same frame before _physics_process can poll Input.is_action_just_pressed).
+	if event.is_action_pressed("switch_weapon"):
+		_pending_swap_weapon = true
+	elif InputMap.has_action("slot_1") and event.is_action_pressed("slot_1"):
+		_pending_weapon_slot = 0
+	elif InputMap.has_action("slot_2") and event.is_action_pressed("slot_2"):
+		_pending_weapon_slot = 1
+	if event.is_action_pressed("crouch"):
+		_pending_crouch = true
+	if event.is_action_pressed("reload"):
+		_pending_reload = true
+	if event.is_action_pressed("swap_shoulder"):
+		_pending_swap_shoulder = true
+	if InputMap.has_action("ping") and event.is_action_pressed("ping"):
+		_pending_ping = true
+	if InputMap.has_action("melee") and event.is_action_pressed("melee"):
+		_pending_melee = true
+	if InputMap.has_action("tactical") and event.is_action_released("tactical"):
+		_pending_tactical_released = true
 
 
 func _gather_local_input(delta: float) -> void:
@@ -224,28 +255,39 @@ func _gather_local_input(delta: float) -> void:
 
 	var crouch_toggle := bool(_setting("crouch_toggle", true))
 	if crouch_toggle:
-		i.crouch_pressed = Input.is_action_just_pressed("crouch")
+		i.crouch_pressed = _pending_crouch or Input.is_action_just_pressed("crouch")
 	else:
 		var want_crouch := Input.is_action_pressed("crouch")
 		i.crouch_pressed = want_crouch != (stance == Stance.CROUCH)
 
-	i.reload_pressed = Input.is_action_just_pressed("reload")
+	i.reload_pressed = _pending_reload or Input.is_action_just_pressed("reload")
 	i.interact = Input.is_action_pressed("interact")
-	i.swap_shoulder_pressed = Input.is_action_just_pressed("swap_shoulder")
-	i.swap_weapon_pressed = Input.is_action_just_pressed("switch_weapon")
+	i.swap_shoulder_pressed = _pending_swap_shoulder or Input.is_action_just_pressed("swap_shoulder")
+	i.swap_weapon_pressed = _pending_swap_weapon or Input.is_action_just_pressed("switch_weapon")
 	i.heal = Input.is_action_pressed("heal")
 
-	if InputMap.has_action("slot_1") and Input.is_action_just_pressed("slot_1"):
+	if _pending_weapon_slot >= 0:
+		i.weapon_slot = _pending_weapon_slot
+	elif InputMap.has_action("slot_1") and Input.is_action_just_pressed("slot_1"):
 		i.weapon_slot = 0
 	elif InputMap.has_action("slot_2") and Input.is_action_just_pressed("slot_2"):
 		i.weapon_slot = 1
 	if InputMap.has_action("tactical"):
 		i.tactical_held = Input.is_action_pressed("tactical")
-		i.tactical_released = Input.is_action_just_released("tactical")
+		i.tactical_released = _pending_tactical_released or Input.is_action_just_released("tactical")
 	if InputMap.has_action("ping"):
-		i.ping_pressed = Input.is_action_just_pressed("ping")
+		i.ping_pressed = _pending_ping or Input.is_action_just_pressed("ping")
 	if InputMap.has_action("melee"):
-		i.melee_pressed = Input.is_action_just_pressed("melee")
+		i.melee_pressed = _pending_melee or Input.is_action_just_pressed("melee")
+
+	_pending_crouch = false
+	_pending_reload = false
+	_pending_swap_shoulder = false
+	_pending_swap_weapon = false
+	_pending_weapon_slot = -1
+	_pending_ping = false
+	_pending_melee = false
+	_pending_tactical_released = false
 
 	var ads_sens := float(_setting("ads_sensitivity_scale", aim_look_scale))
 	var w_aim_look := combat.weapon().aim_look_scale if combat else 1.0
@@ -658,8 +700,14 @@ func _apply_net_loadout(packed: int) -> void:
 	combat.set_loadout(p_id, s_id, t_id)
 
 
+func set_loadout(primary_id: Variant, secondary_id: Variant, tact_id: Variant = &"smoke") -> void:
+	if combat == null:
+		return
+	combat.set_loadout(StringName(str(primary_id)), StringName(str(secondary_id)), StringName(str(tact_id)))
+
+
 func request_loadout(primary_id: StringName, secondary_id: StringName, tact_id: StringName = &"smoke") -> void:
-	combat.set_loadout(primary_id, secondary_id, tact_id)
+	set_loadout(primary_id, secondary_id, tact_id)
 	if not multiplayer.is_server() and Net.is_online():
 		rpc_id(1, "_rpc_request_loadout", primary_id, secondary_id, tact_id)
 
