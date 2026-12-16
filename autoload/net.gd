@@ -27,8 +27,9 @@ var loopback_only := false
 var fill_bots := true          ## host: bots take any empty slots
 var bot_level := "normal"      ## easy / normal / hard
 var solo := false              ## "Play vs bots": no network at all
-var map_name := "yard"         ## "yard" (Cinder Yard) or "range" (the open test range; network tests use it)
-## "ip" -> {ip, port, name, players, max, version, seen}
+var map_name := "yard"         ## "yard" (Cinder Yard), "sluice" (Sluiceway), or "range" (test range)
+var rounds_to_win := 4
+## "ip" -> {ip, port, name, players, max, version, seen, map, bot_level, fill_bots, rounds_to_win}
 var found_hosts := {}
 var last_error := ""
 
@@ -76,8 +77,13 @@ func play_solo() -> void:
 
 
 func join(ip: String) -> void:
+	var clean := ip.strip_edges()
+	if clean.is_empty():
+		last_error = "Enter a host IP address."
+		status_changed.emit(last_error)
+		return
 	_mode = "join"
-	_join_ip = ip.strip_edges()
+	_join_ip = clean
 	stop_discovery()
 	get_tree().change_scene_to_file(GAME_SCENE)
 
@@ -146,6 +152,7 @@ func _send_beacon() -> void:
 	var msg := JSON.stringify({
 		"g": GAME_ID, "v": version(), "n": player_name, "p": GAME_PORT,
 		"c": multiplayer.get_peers().size() + 1, "m": MAX_PLAYERS,
+		"mp": map_name, "bl": bot_level, "fb": fill_bots, "rw": rounds_to_win,
 	}).to_utf8_buffer()
 	for addr in _beacon_targets():
 		_beacon.set_dest_address(addr, DISCOVERY_PORT)
@@ -159,7 +166,8 @@ func _beacon_targets() -> Array[String]:
 	t.append("255.255.255.255")
 	for ip in local_ips():
 		var parts := ip.split(".")
-		t.append("%s.%s.%s.255" % [parts[0], parts[1], parts[2]])  # home networks are /24
+		if parts.size() == 4:
+			t.append("%s.%s.%s.255" % [parts[0], parts[1], parts[2]])  # home networks are /24
 	return t
 
 
@@ -198,6 +206,10 @@ func _poll_discovery() -> void:
 			"ip": ip, "port": int(data.get("p", GAME_PORT)), "name": str(data.get("n", "?")),
 			"players": int(data.get("c", 1)), "max": int(data.get("m", MAX_PLAYERS)),
 			"version": str(data.get("v", "?")), "seen": _clock,
+			"map": str(data.get("mp", "yard")),
+			"bot_level": str(data.get("bl", "normal")),
+			"fill_bots": bool(data.get("fb", true)),
+			"rounds_to_win": int(data.get("rw", 4)),
 		}
 		if not was:
 			changed = true
@@ -234,7 +246,10 @@ func local_ips() -> Array[String]:
 func _is_172_private(ip: String) -> bool:
 	if not ip.begins_with("172."):
 		return false
-	var second := int(ip.split(".")[1])
+	var parts := ip.split(".")
+	if parts.size() < 2:
+		return false
+	var second := int(parts[1])
 	return second >= 16 and second <= 31
 
 
@@ -244,6 +259,7 @@ func _is_172_private(ip: String) -> bool:
 ## starts a solo match, checks the bots get moving, prints the result and quits.
 func _selftest() -> void:
 	player_name = "Selftest"
+	fill_bots = true
 	play_solo()
 	var tree := get_tree()
 	var t := 0.0
@@ -254,10 +270,11 @@ func _selftest() -> void:
 		t += 0.5
 		var game := tree.current_scene
 		var m := game.get_node_or_null("Match") if game else null
-		if m == null or m.phase != Match.Phase.LIVE:
+		var players_node := game.get_node_or_null("Players") if game else null
+		if m == null or players_node == null or m.phase != Match.Phase.LIVE:
 			continue
 		if bots.is_empty():
-			bots = game.get_node("Players").get_children().filter(func(p): return p.is_bot)
+			bots = players_node.get_children().filter(func(p): return p.is_bot)
 			for b in bots:
 				start[b] = b.global_position
 			continue
@@ -273,16 +290,38 @@ func _selftest() -> void:
 # --- settings ------------------------------------------------------------------
 
 func save_settings() -> void:
+	var s := get_node_or_null("/root/Settings")
+	if s != null:
+		s.player_name = player_name
+		s.bot_level = bot_level
+		s.fill_bots = fill_bots
+		s.map_name = map_name
+		s.rounds_to_win = rounds_to_win
+		s.save()
+		return
 	var cfg := ConfigFile.new()
+	cfg.load("user://settings.cfg")
 	cfg.set_value("player", "name", player_name)
 	cfg.set_value("bots", "level", bot_level)
 	cfg.set_value("bots", "fill", fill_bots)
+	cfg.set_value("match", "map_name", map_name)
+	cfg.set_value("match", "rounds_to_win", rounds_to_win)
 	cfg.save("user://settings.cfg")
 
 
 func _load_settings() -> void:
+	var s := get_node_or_null("/root/Settings")
+	if s != null:
+		player_name = s.player_name
+		bot_level = s.bot_level
+		fill_bots = s.fill_bots
+		map_name = s.map_name
+		rounds_to_win = s.rounds_to_win
+		return
 	var cfg := ConfigFile.new()
 	if cfg.load("user://settings.cfg") == OK:
 		player_name = str(cfg.get_value("player", "name", player_name))
 		bot_level = str(cfg.get_value("bots", "level", bot_level))
 		fill_bots = bool(cfg.get_value("bots", "fill", fill_bots))
+		map_name = str(cfg.get_value("match", "map_name", map_name))
+		rounds_to_win = int(cfg.get_value("match", "rounds_to_win", rounds_to_win))

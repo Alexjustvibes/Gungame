@@ -58,11 +58,11 @@ jobs:
       - name: Import project
         run: ~/godot/godot --headless --path . --import || true
 
-      - name: Run tests (movement, gunplay, match rules, map, bots)
+      - name: Run tests (movement, gunplay, match rules, maps, bots, soldiers, sound, menus, new systems)
         run: |
           G=~/godot/godot
           failed=0
-          for t in movement_test gunplay_test match_test map_test bot_test soldier_test; do
+          for t in movement_test gunplay_test match_test map_test bot_test soldier_test audio_test ui_test new_systems_test; do
             echo "== $t"
             timeout 600 $G --headless --path . res://tests/$t.tscn --fixed-fps 60 > /tmp/$t.log 2>&1
             grep -E "PASS|FAIL|RESULT" /tmp/$t.log

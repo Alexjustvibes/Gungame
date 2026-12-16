@@ -12,6 +12,7 @@ signal went_down(from: Node)
 signal got_up
 signal died(from: Node)
 signal revived   ## back from dead (respawn / new round)
+signal damage_cue(from_pos: Vector3, amount: float, is_head: bool)
 
 const DOWNED_POOL := 30.0
 const BLEED_PER_SEC := 1.5
@@ -21,6 +22,7 @@ var hp := 100.0
 var dead := false
 var downed := false
 var allow_downed := false   ## turned on by the match; off in practice/warmup
+var last_attacker_pos := Vector3.ZERO
 
 
 func _ready() -> void:
@@ -34,6 +36,8 @@ func is_up() -> bool:
 func take_damage(amount: float, is_head := false, from: Node = null) -> void:
 	if dead or amount <= 0.0:
 		return
+	if from is Node3D:
+		last_attacker_pos = (from as Node3D).global_position
 	hp = maxf(hp - amount, 0.0)
 	damaged.emit(amount, is_head, from)
 	if hp > 0.0:
@@ -92,6 +96,7 @@ func reset() -> void:
 	hp = max_hp
 	dead = false
 	downed = false
+	last_attacker_pos = Vector3.ZERO
 	healed.emit(0.0)
 	if was_downed:
 		got_up.emit()

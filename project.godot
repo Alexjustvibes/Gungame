@@ -8,14 +8,16 @@ config_version=5
 [application]
 
 config/name="Gungame"
-config/version="0.5.2"
+config/version="0.6.0"
 run/main_scene="res://ui/main_menu.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 config/icon="res://icon.svg"
 
 [autoload]
 
+Settings="*res://autoload/settings.gd"
 Controls="*res://autoload/controls.gd"
+Audio="*res://autoload/audio.gd"
 Fx="*res://autoload/fx.gd"
 Net="*res://autoload/net.gd"
 
@@ -23,6 +25,12 @@ Net="*res://autoload/net.gd"
 
 window/size/viewport_width=1600
 window/size/viewport_height=900
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[audio]
+
+buses/default_bus_layout="res://audio/bus_layout.tres"
 
 [physics]
 

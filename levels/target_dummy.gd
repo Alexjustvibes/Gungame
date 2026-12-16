@@ -1,8 +1,8 @@
 class_name TargetDummy
 extends Node3D
-## A human-sized practice target with real head/body hitboxes and 100 HP,
-## the same as a player. It falls over when killed and stands back up after
-## a few seconds. It can strafe side to side for moving-target practice.
+## A human-sized steel-pedestal practice target with real head/body hitboxes
+## and 100 HP, the same as a player. It falls over when killed and stands back
+## up after a few seconds. It can strafe side to side for moving-target practice.
 
 @export var strafe_distance := 0.0   ## metres each side (0 = stands still)
 @export var strafe_speed := 2.2
@@ -28,8 +28,8 @@ func _ready() -> void:
 
 	var height := 1.2 if crouched else 1.8
 	_mat = StandardMaterial3D.new()
-	_mat.albedo_color = Color(0.55, 0.42, 0.3)
-	_mat.roughness = 0.9
+	_mat.albedo_color = Color(0.76, 0.72, 0.62)
+	_mat.roughness = 0.85
 
 	_body = StaticBody3D.new()
 	_body.collision_layer = Hitbox.LAYER_CHARACTER
@@ -45,22 +45,7 @@ func _ready() -> void:
 
 	_visual = Node3D.new()
 	add_child(_visual)
-	var torso := MeshInstance3D.new()
-	var tm := CapsuleMesh.new()
-	tm.radius = 0.33
-	tm.height = height - 0.3
-	tm.material = _mat
-	torso.mesh = tm
-	torso.position.y = (height - 0.3) * 0.5
-	_visual.add_child(torso)
-	var head := MeshInstance3D.new()
-	var hm := SphereMesh.new()
-	hm.radius = 0.16
-	hm.height = 0.32
-	hm.material = _mat
-	head.mesh = hm
-	head.position.y = height - 0.2
-	_visual.add_child(head)
+	MapArt.build_dummy_visual(_visual, height, _mat, crouched)
 
 	var body_shape := CapsuleShape3D.new()
 	body_shape.radius = 0.35
@@ -93,7 +78,7 @@ func _physics_process(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_flash = move_toward(_flash, 0.0, delta * 5.0)
-	_mat.albedo_color = Color(0.55, 0.42, 0.3).lerp(Color(0.85, 0.2, 0.15), _flash)
+	_mat.albedo_color = Color(0.76, 0.72, 0.62).lerp(Color(0.88, 0.2, 0.15), _flash)
 
 
 func _set_hitboxes_enabled(on: bool) -> void:

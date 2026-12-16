@@ -275,3 +275,42 @@ Only new network data: one small number (weapon + reload/heal/swap) sent when it
 **Fixed (same day):** the bot was never stuck. Logging its path showed it crossing the map in ~8 s every time. Once within **6 m** of the enemy area it switches to searching random spots there (by design), but the test wanted it within **4 m**. Whether it passed depended on which search spot it rolled first: sometimes it walked away and paced around for 30 s. Now both use one constant (`BotBrain.ARRIVE_RADIUS`), and the test also checks the bot starts searching once it arrives. 10/10 runs pass, ~7.5 s each.
 
 **Lesson:** a "stuck" bot in a log can be a bot doing exactly what you told it to; check the goal before blaming the pathfinding.
+
+---
+
+## Entry #10: Gemini's big update, finished and wired in 🧩
+**2026-12-14**
+
+Another AI (Gemini) added a lot at once, uncommitted: a second map (**Sluiceway**), six named weapons with loadouts, **smoke and frag grenades**, melee, pings, match stats, procedural **sound**, a **settings** system with ~30 options, shaders and better soldier materials, and smarter bots (cover with peeks, elevated spots). Most of it worked, but some was half-done:
+- **Bots didn't compile** (two variables whose type Godot couldn't guess). Fixed; all 18 bot checks pass.
+- **Bots found zero cover.** The cover filter asked the navigation map about spots before the map had loaded (every point came back 20 m away). Now it waits for the nav map first: Cinder Yard went from 0 to 473 cover spots, Sluiceway 364.
+- **Sluiceway's pipe levee couldn't be climbed** from the side of its ramps (a 45 cm lip the nav mesh thought was walkable). Added low side walls so you walk up the ramp itself. All map checks pass.
+- **None of the new stuff was reachable in the game:** no way to pick a map, a loadout or a setting, the scoreboard key did nothing, and the HUD **crashed** the moment you threw a grenade or meleed (its action label list stopped at "healing").
+
+Built the missing pieces, controller-first (D-pad to move, ← → to change, ○ back):
+- **Main menu:** Match setup (map with description, rounds to win, bots on/off, bot skill), **Loadout**, **Settings**.
+- **Settings screen:** 4 tabs (Controls, Camera & HUD, Audio, Graphics), L1/R1 to switch. Crosshair style/colour, HUD size, hitmarkers, red-edge strength, hints and telemetry now actually change the HUD.
+- **Loadout screen:** primary, sidearm, throwable, with each gun's numbers.
+- **Pause menu:** Settings any time; Loadout in the lobby.
+- **HUD:** grenade counter, **scoreboard** on hold (Tab / touchpad, which wasn't bound before), map name in the lobby, updated controls list. Solo always fills with bots even if "Bots: none" is picked.
+- New `tests/ui_test` (24 checks): every menu builds, choices reach the game, scoreboard lists all 4 players, throw/melee no longer crash the HUD. It puts your real settings back afterwards.
+
+![Main menu](docs/ui_main_menu.png)
+![Loadout](docs/ui_loadout.png)
+![Settings](docs/ui_settings_0.png)
+![Scoreboard](docs/ui_scoreboard.png)
+
+**Lesson:** "it compiles" isn't "it's done". A feature nobody can reach from the menu doesn't exist for the player, so check every new system has a door into it.
+
+---
+
+## Entry #11: Release 0.6.0 — Tactical HUD, Async Audio, Bugfixes & Full QA 🚀
+**2026-12-16**
+
+Reviewed everything from Entry #10, fixed the remaining real bugs, upgraded the HUD & menus from greybox to tactical polish, and verified every suite end-to-end:
+- **Eliminated 23.6 s startup freeze:** optimized `AudioSynth` (`23.6 s → 7.7 s`) and split `Audio._ready()` into synchronous `bake_essential()` (`< 200 ms` UI/hitmarkers) + a background `Thread` for the combat/ambience banks.
+- **Tactical HUD & Scoreboard:** wired directional damage arcs (`damage_cue`), 3D team ping markers + downed-teammate edge arrows, parabolic throw trajectory preview, dynamic spread/bloom/on-target/`muzzle_blocked` reticle, tiered hitmarker audio (`Audio.play_hitmarker(is_head, killed)`), procedural weapon silhouettes & cartridge pips for all 6 guns, holstered secondary strip, segmented HP + delayed damage trail + distinct downed bleed bar, teammate mini-card, spectator HUD with dead-vignette suppression, structured team-colored kill feed, match audio cues, and **Match MVP** accolades.
+- **Menus, Practice Range & Soldier fixes:** added live orbiting 3D dusk backdrop to the main menu, focus-preserving LAN browser, weapon stat bars on `LoadoutPanel` + fixed `Settings.apply_all()` so lobby & Practice Range loadouts apply live (`H` refills gear in Practice Range), fixed solo `Net.leave("")` leak and added lobby/host/confirm controls to `PauseMenu`, and fixed swapped `Action.THROW` / `Action.MELEE` animations + shoulder silhouette in `Soldier`.
+- **LAN RPC ordering fix:** sent `_rpc_hit_confirm` before flushing victim health (and coalesced multi-pellet shotgun hits into 1 health RPC per victim) and sent `respawn_at` before `health.reset()`, eliminating intermittent client hitmarker/respawn races in `net_test`.
+- **New `tests/new_systems_test` (33 checks)** wired into CI covering all 6 weapons, shotgun shell reload + interrupt, SMG auto, Marksman 1-shot headshots, wood/concrete penetration, smoke blocking `BotBrain.can_see()`, frag cover occlusion, melee finish, supply drops, pings, damage cues, and match edge cases.
+- **All 14 test runs pass (0 failures):** `movement_test`, `gunplay_test`, `match_test`, `map_test` (Cinder Yard + Sluiceway), `bot_test`, `soldier_test` (54), `audio_test` (15), `ui_test` (24), `new_systems_test` (33), `bot_match_test` (Cinder Yard + Sluiceway), 2-process `net_test` (2/2 runs), `bot_net_test` (host + client + solo), and `--selftest`. Tagged `v0.6.0`.

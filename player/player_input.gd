@@ -16,3 +16,8 @@ var interact := false
 var swap_shoulder_pressed := false
 var swap_weapon_pressed := false
 var heal := false               ## held: healing only completes if held the whole time
+var weapon_slot: int = -1       ## -1 = none, 0 = primary, 1 = secondary
+var tactical_held := false
+var tactical_released := false
+var ping_pressed := false
+var melee_pressed := false

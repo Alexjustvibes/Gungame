@@ -40,6 +40,12 @@ properties/8/replication_mode = 2
 properties/9/path = NodePath(".:net_gear")
 properties/9/spawn = true
 properties/9/replication_mode = 2
+properties/10/path = NodePath(".:net_loadout")
+properties/10/spawn = true
+properties/10/replication_mode = 2
+properties/11/path = NodePath(".:net_spawn_seq")
+properties/11/spawn = true
+properties/11/replication_mode = 2
 
 [node name="Player" type="CharacterBody3D"]
 floor_snap_length = 0.3
